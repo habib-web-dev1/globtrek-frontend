@@ -1,609 +1,485 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
-  Loader2,
-  Package,
-  MapPin,
-  Calendar,
-  DollarSign,
-  XCircle,
-  CheckCircle,
-  Clock,
+  ArrowUpRight,
+  CalendarDays,
+  Compass,
   CreditCard,
+  MapPin,
+  MapPinned,
+  Printer,
+  RefreshCw,
+  Search,
   Ticket,
+  UsersRound,
   X,
 } from "lucide-react";
-import api from "@/services/api";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
-import Link from "next/link";
+import PaymentModal from "@/components/ui/PaymentModal";
+import api from "@/services/api";
+import { booked, money, states, title, travelers, type Booking } from "./model";
+import "./bookings.css";
 
-type Booking = {
-  _id: string;
-  status: string;
-  totalPrice: number;
-  quantity: number;
-  createdAt: string;
-  itemId?: {
-    _id: string;
-    title: string;
-    location: string;
-    images: string[];
-    price: number;
-    category: string;
-  };
-};
-
-const STATUS: Record<
-  string,
-  { icon: React.ReactNode; cls: string; label: string }
-> = {
-  confirmed: {
-    icon: <CheckCircle size={13} />,
-    cls: "bg-emerald-100 text-emerald-700",
-    label: "Confirmed",
-  },
-  paid: {
-    icon: <CreditCard size={13} />,
-    cls: "bg-blue-100 text-blue-700",
-    label: "Paid",
-  },
-  pending: {
-    icon: <Clock size={13} />,
-    cls: "bg-amber-100 text-amber-700",
-    label: "Pending",
-  },
-  cancelled: {
-    icon: <XCircle size={13} />,
-    cls: "bg-red-100 text-red-700",
-    label: "Cancelled",
-  },
-};
-
-function PaymentModal({
-  booking,
-  onSuccess,
-  onClose,
-}: {
-  booking: Booking;
-  onSuccess: () => void;
-  onClose: () => void;
-}) {
-  const [card, setCard] = useState({
-    number: "",
-    expiry: "",
-    cvc: "",
-    name: "",
-  });
-  const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
-
-  const formatCard = (v: string) =>
-    v
-      .replace(/\D/g, "")
-      .replace(/(.{4})/g, "$1 ")
-      .trim()
-      .slice(0, 19);
-  const formatExpiry = (v: string) => {
-    const d = v.replace(/\D/g, "");
-    return d.length >= 2 ? d.slice(0, 2) + "/" + d.slice(2, 4) : d;
-  };
-
-  const isComplete =
-    card.number.replace(/\s/g, "").length === 16 &&
-    card.expiry.length === 5 &&
-    card.cvc.length >= 3 &&
-    card.name.trim().length >= 2;
-
-  const handlePay = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isComplete) {
-      setError("Please fill in all card details correctly.");
-      return;
-    }
-    const [mm, yy] = card.expiry.split("/");
-    const expDate = new Date(
-      2000 + parseInt(yy ?? "0"),
-      parseInt(mm ?? "0") - 1,
-    );
-    if (expDate < new Date()) {
-      setError("Card has expired. Please use a valid card.");
-      return;
-    }
-    setProcessing(true);
-    setError("");
-    try {
-      await api.patch(`/bookings/mark-paid/${booking._id}`);
-      setDone(true);
-      setTimeout(() => {
-        onSuccess();
-        onClose();
-      }, 2000);
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } } };
-      setError(
-        e?.response?.data?.message || "Payment failed. Please try again.",
-      );
-    } finally {
-      setProcessing(false);
-    }
-  };
-
+function Badge({ booking }: { booking: Booking }) {
+  const state = states[booking.status];
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 relative max-h-[90vh] overflow-y-auto">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
-        >
-          <X size={18} />
-        </button>
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
-            <CreditCard size={20} className="text-blue-600" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-slate-900">
-              Secure Payment
-            </h2>
-            <p className="text-xs text-slate-400 font-medium">Demo checkout</p>
-          </div>
-        </div>
+    <span
+      className={`inline-flex items-center gap-2 w-fit rounded-full px-3 py-1.5 text-xs font-bold ${state.color}`}
+    >
+      <span className="size-1.5 bg-current rounded-full" />
+      {state.label}
+    </span>
+  );
+}
 
-        {done ? (
-          <div className="text-center py-8">
-            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle size={32} className="text-emerald-600" />
-            </div>
-            <h3 className="text-xl font-black text-slate-900 mb-2">
-              Payment Successful!
-            </h3>
-            <p className="text-slate-500 font-medium text-sm">
-              Your booking is marked as <strong>paid</strong>. Admin will
-              confirm shortly.
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={handlePay} className="space-y-4">
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4">
-              <p className="text-xs font-black text-blue-400 uppercase tracking-widest mb-1">
-                Paying for
-              </p>
-              <p className="font-black text-slate-900">
-                {booking.itemId?.title || "Destination"}
-              </p>
-              <p className="text-2xl font-black text-blue-600 mt-1">
-                ${booking.totalPrice?.toLocaleString()}
-              </p>
-            </div>
-            <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 flex items-start gap-2">
-              <DollarSign
-                size={13}
-                className="text-amber-600 shrink-0 mt-0.5"
-              />
-              <div className="text-xs text-amber-700">
-                <p className="font-black">Demo Mode — Use test card:</p>
-                <p>
-                  Number:{" "}
-                  <span className="font-black">4242 4242 4242 4242</span> ·
-                  Expiry: <span className="font-black">12/28</span> · CVC:{" "}
-                  <span className="font-black">123</span>
-                </p>
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1.5 block">
-                Cardholder Name
-              </label>
-              <input
-                type="text"
-                placeholder="John Doe"
-                value={card.name}
-                onChange={(e) => setCard({ ...card, name: e.target.value })}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1.5 block">
-                Card Number
-              </label>
-              <input
-                type="text"
-                placeholder="4242 4242 4242 4242"
-                value={card.number}
-                onChange={(e) =>
-                  setCard({ ...card, number: formatCard(e.target.value) })
-                }
-                maxLength={19}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all tracking-widest"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1.5 block">
-                  Expiry
-                </label>
-                <input
-                  type="text"
-                  placeholder="MM/YY"
-                  value={card.expiry}
-                  onChange={(e) =>
-                    setCard({ ...card, expiry: formatExpiry(e.target.value) })
-                  }
-                  maxLength={5}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1.5 block">
-                  CVC
-                </label>
-                <input
-                  type="text"
-                  placeholder="123"
-                  value={card.cvc}
-                  onChange={(e) =>
-                    setCard({
-                      ...card,
-                      cvc: e.target.value.replace(/\D/g, "").slice(0, 4),
-                    })
-                  }
-                  maxLength={4}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-                />
-              </div>
-            </div>
-            {error && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-sm font-medium">
-                <XCircle size={14} className="shrink-0" /> {error}
-              </div>
-            )}
-            <button
-              type="submit"
-              disabled={processing || !isComplete}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {processing ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" /> Processing...
-                </>
-              ) : (
-                <>
-                  <CreditCard size={16} /> Pay $
-                  {booking.totalPrice?.toLocaleString()}
-                </>
-              )}
-            </button>
-            {!isComplete && (
-              <p className="text-center text-xs text-slate-400 font-medium">
-                Fill in all card details to enable payment
-              </p>
-            )}
-          </form>
-        )}
+function TripPhoto({ booking }: { booking: Booking }) {
+  const [failed, setFailed] = useState(false);
+  const src = booking.itemId?.images?.[0];
+  return (
+    <div className="relative min-h-44 sm:min-h-52 grid place-items-center overflow-hidden bg-sky-50 text-blue-500">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          className="absolute inset-0 size-full object-cover"
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <MapPinned size={38} />
+      )}
+      <div className="absolute top-4 left-4">
+        <Badge booking={booking} />
       </div>
     </div>
   );
 }
 
 function TicketModal({
-  booking,
-  onClose,
+  booking: b,
+  close,
+  pay,
 }: {
   booking: Booking;
-  onClose: () => void;
+  close: () => void;
+  pay: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
-        {/* Ticket header */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white relative">
+    <dialog
+      className="trip-ticket m-auto w-[min(93%,510px)] max-h-[92dvh] rounded-3xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm text-slate-900"
+      ref={dialog}
+      onCancel={close}
+      aria-labelledby="ticket-title"
+    >
+      <header className="bg-slate-900 p-6 sm:p-8 text-white">
+        <div className="flex items-center justify-between gap-2 mb-5">
+          <span className="flex items-center gap-2 text-sm font-bold text-sky-200">
+            <Ticket size={20} />
+            GlobeTrek AI · Booking ticket
+          </span>
           <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 bg-white/20 hover:bg-white/30 rounded-lg transition-all"
+            className="p-2 bg-white/15 rounded-full"
+            aria-label="Close ticket"
+            onClick={close}
           >
-            <X size={16} />
+            <X size={20} />
           </button>
-          <div className="flex items-center gap-2 mb-1">
-            <Ticket size={18} />
-            <span className="text-xs font-black uppercase tracking-widest opacity-80">
-              Booking Ticket
-            </span>
-          </div>
-          <h2 className="text-2xl font-black">
-            {booking.itemId?.title || "Destination"}
-          </h2>
-          <p className="text-blue-200 text-sm font-medium flex items-center gap-1 mt-1">
-            <MapPin size={12} /> {booking.itemId?.location || "—"}
-          </p>
         </div>
-
-        {/* Ticket tear line */}
-        <div className="flex items-center px-6">
-          <div className="w-5 h-5 bg-slate-100 rounded-full -ml-8 border border-slate-200" />
-          <div className="flex-1 border-t-2 border-dashed border-slate-200 mx-2" />
-          <div className="w-5 h-5 bg-slate-100 rounded-full -mr-8 border border-slate-200" />
+        <h2
+          id="ticket-title"
+          className="text-2xl font-bold tracking-tight wrap-anywhere"
+        >
+          {title(b)}
+        </h2>
+        <p className="mt-2 text-slate-200">{b.itemId?.location}</p>
+      </header>
+      <div className="p-5 sm:p-8">
+        <div className="flex flex-wrap gap-3 items-center justify-between">
+          <Badge booking={b} />
+          <span className="text-xs font-semibold text-slate-500">
+            Booked {booked(b)}
+          </span>
         </div>
-
-        {/* Ticket body */}
-        <div className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-slate-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                Booking ID
-              </p>
-              <p className="font-black text-slate-900 text-xs break-all">
-                {booking._id}
-              </p>
-            </div>
-            <div className="bg-slate-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                Status
-              </p>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-black ${STATUS[booking.status]?.cls || STATUS.pending.cls}`}
-              >
-                {STATUS[booking.status]?.icon}{" "}
-                {STATUS[booking.status]?.label || booking.status}
-              </span>
-            </div>
-            <div className="bg-slate-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                Travelers
-              </p>
-              <p className="font-black text-slate-900">
-                {booking.quantity} person{booking.quantity > 1 ? "s" : ""}
-              </p>
-            </div>
-            <div className="bg-slate-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                Category
-              </p>
-              <p className="font-black text-slate-900 capitalize">
-                {booking.itemId?.category || "—"}
-              </p>
-            </div>
-            <div className="bg-slate-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">
-                Booked On
-              </p>
-              <p className="font-black text-slate-900 text-sm">
-                {new Date(booking.createdAt).toLocaleDateString("en-US", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </p>
-            </div>
-            <div className="bg-blue-50 rounded-2xl p-4">
-              <p className="text-xs font-black text-blue-400 uppercase tracking-widest mb-1">
-                Total Paid
-              </p>
-              <p className="font-black text-blue-600 text-xl">
-                ${booking.totalPrice?.toLocaleString()}
-              </p>
-            </div>
+        <dl className="grid grid-cols-2 gap-5 mt-6 text-sm">
+          <div className="col-span-2">
+            <dt>Booking ID</dt>
+            <dd className="font-mono wrap-anywhere">{b._id}</dd>
           </div>
-
-          {booking.status === "confirmed" && (
-            <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-center">
-              <CheckCircle
-                size={20}
-                className="text-emerald-600 mx-auto mb-2"
-              />
-              <p className="font-black text-emerald-800 text-sm">
-                Your booking is confirmed!
-              </p>
-              <p className="text-emerald-600 text-xs font-medium mt-1">
-                Show this ticket at check-in.
-              </p>
-            </div>
-          )}
-          {booking.status === "pending" && (
-            <div className="bg-amber-50 border border-amber-100 rounded-2xl p-4 text-center">
-              <Clock size={20} className="text-amber-600 mx-auto mb-2" />
-              <p className="font-black text-amber-800 text-sm">
-                Awaiting for confirmation
-              </p>
-              <p className="text-amber-600 text-xs font-medium mt-1">
-                You&apos;ll be notified once confirmed.
-              </p>
-            </div>
+          <div>
+            <dt>Travelers</dt>
+            <dd>{b.quantity}</dd>
+          </div>
+          <div>
+            <dt>Travel style</dt>
+            <dd className="capitalize">{b.itemId?.category || "—"}</dd>
+          </div>
+        </dl>
+        <div className="mt-6 border-t-2 border-dashed border-slate-200 py-5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold">
+            {b.status === "pending" ? "Amount due" : "Booking total"}
+          </span>
+          <strong className="text-2xl">{money(b.totalPrice)} USD</strong>
+        </div>
+        <p className={`p-4 rounded-2xl text-sm ${states[b.status].color}`}>
+          {states[b.status].note}
+        </p>
+        <div className="mt-5 flex gap-2 flex-wrap print:hidden">
+          <button
+            className="booking-btn secondary flex-1"
+            onClick={() => window.print()}
+          >
+            <Printer size={16} />
+            Print ticket
+          </button>
+          {b.status === "pending" && (
+            <button className="booking-btn flex-1" onClick={pay}>
+              Pay now
+            </button>
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
-function UserBookingsContent() {
+const filters = ["all", "pending", "paid", "confirmed", "cancelled"] as const;
+type Modal = { kind: "ticket" | "payment"; booking: Booking };
+function BookingList() {
+  const params = useSearchParams();
+  const filter =
+    filters.find((value) => value === params.get("status")) || "all";
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [modal, setModal] = useState<Modal | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("all");
-  const [payingBooking, setPayingBooking] = useState<Booking | null>(null);
-  const [ticketBooking, setTicketBooking] = useState<Booking | null>(null);
-
-  const fetchBookings = () => {
-    setLoading(true);
-    api
-      .get("/bookings/my-bookings")
-      .then(({ data }) => setBookings(data.data || []))
-      .catch(() => setBookings([]))
-      .finally(() => setLoading(false));
-  };
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
-    fetchBookings();
-  }, []);
+    const controller = new AbortController();
+    api
+      .get("/bookings/my-bookings", {
+        timeout: 20000,
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!Array.isArray(data.data)) throw new Error();
+        if (controller.signal.aborted) return;
+        setBookings(data.data);
+        setState("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState("error");
+      });
+    return () => controller.abort();
+  }, [revision]);
 
-  const handlePaymentSuccess = () => {
-    setPayingBooking(null);
-    fetchBookings(); // refresh to show updated status
-  };
-
-  const filtered =
-    filter === "all" ? bookings : bookings.filter((b) => b.status === filter);
+  function reload() {
+    setState("loading");
+    setRevision((n) => n + 1);
+  }
+  function setFilter(value: string) {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("status");
+    else url.searchParams.set("status", value);
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+  function clear() {
+    setQuery("");
+    setFilter("all");
+  }
+  function paymentDone() {
+    setModal(null);
+    clear();
+    setNotice("Payment verified. Your booking status has been updated.");
+    reload();
+  }
+  const term = query.trim().toLowerCase();
+  const searched = bookings.filter((b) =>
+    [title(b), b.itemId?.location, b._id].some((field) =>
+      field?.toLowerCase().includes(term),
+    ),
+  );
+  const rows = searched
+    .filter((b) => filter === "all" || b.status === filter)
+    .sort((a, b) => {
+      const diff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      return sort === "amount"
+        ? b.totalPrice - a.totalPrice
+        : sort === "oldest"
+          ? -diff
+          : diff;
+    });
+  const pending = bookings.filter((b) => b.status === "pending");
+  const due = pending.reduce((sum, b) => sum + b.totalPrice, 0);
+  const ready = state === "ready";
 
   return (
-    <div className="pt-28 pb-20 bg-slate-50 min-h-screen">
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-slate-900">
-            My <span className="text-blue-600">Bookings</span>
-          </h1>
-          <p className="text-slate-500 font-medium mt-1">
-            {bookings.length} total trips
-          </p>
-        </div>
-
-        {/* Filter tabs */}
-        <div className="flex gap-2 mb-6 flex-wrap">
-          {["all", "pending", "paid", "confirmed", "cancelled"].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilter(s)}
-              className={`px-4 py-2 rounded-xl font-bold text-sm transition-all capitalize ${filter === s ? "bg-blue-600 text-white shadow-md shadow-blue-200" : "bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600"}`}
-            >
-              {s === "all"
-                ? `All (${bookings.length})`
-                : `${s} (${bookings.filter((b) => b.status === s).length})`}
-            </button>
-          ))}
-        </div>
-
-        {loading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="animate-spin text-blue-600" size={36} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-100 p-16 text-center">
-            <Package size={48} className="mx-auto text-slate-200 mb-4" />
-            <p className="text-slate-500 font-medium mb-4">
-              No {filter !== "all" ? filter : ""} bookings found.
-            </p>
+    <div className="booking-page min-h-screen pt-24 sm:pt-28 pb-20 bg-slate-50">
+      <div className="w-[92%] sm:w-[88%] max-w-6xl mx-auto">
+        <header className="relative isolate overflow-hidden rounded-3xl p-6 sm:p-10 lg:p-12 bg-slate-900 text-white flex flex-wrap gap-6 items-center justify-between">
+          <Image
+            src="/alps.jpg"
+            alt=""
+            fill
+            priority
+            sizes="(min-width:1300px) 1152px, 92vw"
+            className="object-cover -z-20"
+          />
+          <div className="absolute inset-0 -z-10 bg-linear-to-r from-slate-950/90 via-slate-950/55 to-slate-950/20" />
+          <div>
             <Link
-              href="/destinations"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition-all text-sm"
+              href="/user/dashboard"
+              className="inline-flex gap-2 items-center text-sky-200 uppercase text-xs font-extrabold tracking-[.15em] hover:underline"
             >
-              <MapPin size={16} /> Explore Destinations
+              My dashboard <ArrowUpRight size={16} />
             </Link>
+            <h1 className="mt-3 text-[clamp(2.35rem,5vw,4.35rem)] leading-tight tracking-[-.05em] font-bold">
+              My <em className="font-normal text-sky-200">bookings</em>
+            </h1>
+            <p className="text-sm sm:text-base mt-2">
+              Track your trips, manage payments and find your tickets.
+            </p>
+          </div>
+          {ready && pending.length > 0 && (
+            <button
+              className="text-left bg-slate-950/40 border border-white/35 backdrop-blur-md rounded-2xl p-5 hover:bg-slate-950/60 w-full sm:w-auto"
+              onClick={() => {
+                setQuery("");
+                setFilter("pending");
+              }}
+            >
+              <span className="flex items-center justify-between gap-6 font-semibold text-sm">
+                Payment due <ArrowUpRight size={18} />
+              </span>
+              <strong className="block text-3xl tracking-tight mt-1">
+                {money(due)}
+              </strong>
+              <span className="text-sm">
+                {pending.length} pending{" "}
+                {pending.length === 1 ? "booking" : "bookings"}
+              </span>
+            </button>
+          )}
+        </header>
+        {notice && (
+          <p
+            role="status"
+            className="mt-5 rounded-xl p-4 bg-emerald-50 text-emerald-800 font-semibold"
+          >
+            {notice}
+          </p>
+        )}
+        <div className="my-6 sm:my-8 space-y-5">
+          <div className="flex flex-wrap gap-3 items-center justify-between">
+            <label className="flex items-center gap-3 rounded-2xl bg-white border border-slate-200 pl-4 pr-3 w-full sm:max-w-sm focus-within:border-blue-500">
+              <Search size={19} className="text-blue-600 shrink-0" />
+              <input
+                type="search"
+                aria-label="Search bookings"
+                placeholder="Trip, location or booking ID"
+                className="flex-1 min-w-0 py-3 outline-none"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="flex gap-3 items-center flex-wrap">
+              <select
+                aria-label="Sort bookings"
+                className="bg-white border border-slate-200 rounded-xl py-3 px-3 text-sm font-semibold"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="amount">Highest total</option>
+              </select>
+              <button
+                onClick={() => {
+                  setNotice("");
+                  reload();
+                }}
+                disabled={state === "loading"}
+                className="text-sm font-bold text-blue-700 inline-flex gap-2 items-center p-2"
+              >
+                <RefreshCw
+                  size={16}
+                  className={
+                    state === "loading" ? "motion-safe:animate-spin" : ""
+                  }
+                />
+                Refresh
+              </button>
+            </div>
+          </div>
+          <div
+            role="group"
+            aria-label="Booking status"
+            className="flex flex-wrap gap-2"
+          >
+            {filters.map((key) => (
+              <button
+                key={key}
+                aria-pressed={key === filter}
+                className="booking-filter"
+                onClick={() => setFilter(key)}
+              >
+                {key === "all" ? "All trips" : states[key].label}
+                {ready && (
+                  <span>
+                    {key === "all"
+                      ? searched.length
+                      : searched.filter((b) => b.status === key).length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+        {state === "loading" ? (
+          <div role="status" className="space-y-5">
+            <span className="sr-only">Loading bookings</span>
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className="rounded-3xl h-56 bg-slate-200 motion-safe:animate-pulse"
+              />
+            ))}
+          </div>
+        ) : state === "error" ? (
+          <div role="alert" className="booking-empty">
+            We couldn’t load your bookings.
+            <button className="booking-btn" onClick={reload}>
+              Try again
+            </button>
+          </div>
+        ) : !rows.length ? (
+          <div className="booking-empty">
+            <Compass size={40} className="text-blue-600" />
+            <h2 className="text-xl font-bold">
+              {bookings.length ? "No matching bookings" : "No trips booked yet"}
+            </h2>
+            {bookings.length > 0 ? (
+              <button className="booking-btn" onClick={clear}>
+                Clear filters
+              </button>
+            ) : (
+              <Link href="/destinations" className="booking-btn">
+                Explore destinations
+              </Link>
+            )}
           </div>
         ) : (
-          <div className="space-y-4">
-            {filtered.map((b) => {
-              const sc = STATUS[b.status] || STATUS.pending;
-              const isPending = b.status === "pending";
-              const isPaid = b.status === "paid";
-              const isConfirmed = b.status === "confirmed";
-              return (
-                <div
-                  key={b._id}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 hover:shadow-md transition-all"
-                >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    {/* Left: info */}
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center shrink-0">
-                        <MapPin size={20} className="text-blue-600" />
-                      </div>
-                      <div>
-                        <h3 className="font-black text-slate-900">
-                          {b.itemId?.title || "Destination"}
-                        </h3>
-                        <p className="text-sm text-slate-500 font-medium flex items-center gap-1 mt-0.5">
-                          <MapPin size={12} /> {b.itemId?.location || "—"}
-                        </p>
-                        <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 font-medium">
-                          <span className="flex items-center gap-1">
-                            <Calendar size={11} />{" "}
-                            {new Date(b.createdAt).toLocaleDateString()}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Package size={11} /> {b.quantity} traveler
-                            {b.quantity > 1 ? "s" : ""}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right: status + price + actions */}
-                    <div className="flex flex-row md:flex-col items-center md:items-end gap-3 flex-wrap">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black ${sc.cls}`}
-                      >
-                        {sc.icon} {sc.label}
-                      </span>
-                      <div className="flex items-center gap-1 font-black text-slate-900">
-                        <DollarSign size={15} className="text-blue-600" />
-                        <span className="text-lg">
-                          {b.totalPrice?.toLocaleString()}
-                        </span>
-                      </div>
-
-                      {/* Action buttons */}
-                      <div className="flex gap-2">
-                        {/* Pay button — only for pending bookings */}
-                        {isPending && (
-                          <button
-                            onClick={() => setPayingBooking(b)}
-                            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs transition-all shadow-md shadow-blue-200"
+          <div className="space-y-5">
+            <span className="sr-only" role="status">
+              {rows.length} bookings
+            </span>
+            {rows.map((b) => (
+              <article
+                key={b._id}
+                className="grid sm:grid-cols-[29%_minmax(0,1fr)] lg:grid-cols-[25%_minmax(0,1fr)] overflow-hidden rounded-3xl bg-white border border-slate-200 shadow-sm"
+              >
+                <TripPhoto booking={b} />
+                <div className="min-w-0 p-5 sm:p-6 lg:p-8">
+                  <div className="flex flex-wrap justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight wrap-anywhere">
+                        {b.itemId?._id ? (
+                          <Link
+                            href={`/destinations/${b.itemId._id}`}
+                            className="hover:text-blue-700"
                           >
-                            <CreditCard size={13} /> Pay Now
-                          </button>
+                            {title(b)}
+                          </Link>
+                        ) : (
+                          title(b)
                         )}
-                        {/* View Ticket — for all bookings */}
-                        <button
-                          onClick={() => setTicketBooking(b)}
-                          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs transition-all ${isConfirmed ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-200" : "bg-slate-100 hover:bg-slate-200 text-slate-700"}`}
-                        >
-                          <Ticket size={13} /> View Ticket
-                        </button>
-                      </div>
+                      </h2>
+                      {b.itemId?.location && (
+                        <p className="flex items-center gap-1.5 text-sm text-slate-600 mt-2">
+                          <MapPin size={15} />
+                          {b.itemId.location}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500">
+                        {b.status === "pending"
+                          ? "Amount due"
+                          : "Booking total"}
+                      </p>
+                      <strong className="text-2xl tracking-tight">
+                        {money(b.totalPrice)}
+                      </strong>
                     </div>
                   </div>
-
-                  {/* Status notices */}
-                  {isPending && (
-                    <div className="mt-4 pt-4 border-t border-slate-100 flex items-center gap-2 text-amber-700 bg-amber-50 rounded-xl px-4 py-3">
-                      <Clock size={14} className="shrink-0" />
-                      <p className="text-xs font-medium">
-                        Payment pending — click <strong>Pay Now</strong> to
-                        complete your booking. It will confirm after payment.
-                      </p>
+                  <div className="flex flex-wrap items-center text-sm text-slate-600 gap-x-5 gap-y-2 my-5">
+                    <span className="inline-flex items-center gap-2">
+                      <CalendarDays size={16} />
+                      Booked {booked(b)}
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <UsersRound size={16} />
+                      {travelers(b)}
+                    </span>
+                    <span className="font-mono text-xs">
+                      #{b._id.slice(-8).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="flex gap-4 items-center flex-wrap border-t border-slate-100 pt-5 justify-between">
+                    <p className="max-w-sm text-sm text-slate-600">
+                      {states[b.status].note}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="booking-btn secondary"
+                        onClick={() => setModal({ kind: "ticket", booking: b })}
+                      >
+                        <Ticket size={17} />
+                        View ticket
+                      </button>
+                      {b.status === "pending" && (
+                        <button
+                          className="booking-btn"
+                          onClick={() =>
+                            setModal({ kind: "payment", booking: b })
+                          }
+                        >
+                          <CreditCard size={17} />
+                          Pay now
+                        </button>
+                      )}
                     </div>
-                  )}
-                  {isPaid && (
-                    <div className="mt-4 pt-4 border-t border-slate-100 flex items-center gap-2 text-blue-700 bg-blue-50 rounded-xl px-4 py-3">
-                      <CreditCard size={14} className="shrink-0" />
-                      <p className="text-xs font-medium">
-                        <strong>Payment received.</strong> Waiting for confirm
-                        your booking.
-                      </p>
-                    </div>
-                  )}
+                  </div>
                 </div>
-              );
-            })}
+              </article>
+            ))}
           </div>
         )}
       </div>
-
-      {/* Payment Modal */}
-      {payingBooking && (
-        <PaymentModal
-          booking={payingBooking}
-          onSuccess={handlePaymentSuccess}
-          onClose={() => setPayingBooking(null)}
+      {modal?.kind === "ticket" && (
+        <TicketModal
+          booking={modal.booking}
+          close={() => setModal(null)}
+          pay={() => setModal({ ...modal, kind: "payment" })}
         />
       )}
-
-      {/* Ticket Modal */}
-      {ticketBooking && (
-        <TicketModal
-          booking={ticketBooking}
-          onClose={() => setTicketBooking(null)}
+      {modal?.kind === "payment" && (
+        <PaymentModal
+          booking={modal.booking}
+          onSuccess={paymentDone}
+          onClose={() => setModal(null)}
         />
       )}
     </div>
@@ -613,7 +489,11 @@ function UserBookingsContent() {
 export default function UserBookings() {
   return (
     <ProtectedRoute requiredRole="USER">
-      <UserBookingsContent />
+      <Suspense
+        fallback={<div className="pt-32 text-center">Loading bookings…</div>}
+      >
+        <BookingList />
+      </Suspense>
     </ProtectedRoute>
   );
 }

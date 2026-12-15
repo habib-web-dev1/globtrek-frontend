@@ -1,0 +1,64 @@
+.auth-page h1 {
+  font-weight: 800;
+  font-size: clamp(1.85rem, 3vw, 2.6rem);
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+}
+.auth-page em {
+  font-family: Georgia, serif;
+}
+.auth-page button:enabled {
+  cursor: pointer;
+}
+.auth-page button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.auth-page :is(a, button):focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+.auth-input {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid #d7e0ec;
+  border-radius: 1rem;
+  background: #f8fafc;
+  padding: 0 0.4rem 0 1rem;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s,
+    background-color 0.18s;
+}
+.auth-input:focus-within {
+  background: white;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px #dbeafe;
+}
+.auth-input.invalid {
+  border-color: #e11d48;
+}
+.auth-input.invalid:focus-within {
+  box-shadow: 0 0 0 3px #ffe4e6;
+}
+.auth-primary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  background: #2059df;
+  color: white;
+  padding: 1rem;
+  border-radius: 1rem;
+  font-weight: 700;
+  box-shadow: 0 7px 18px -9px #1d4ed8a6;
+  transition: background-color 0.2s;
+}
+.auth-primary:hover {
+  background: #1948be;
+}
+.auth-page :is(input, button, [role="alert"]) {
+  scroll-margin-top: 7rem;
+}

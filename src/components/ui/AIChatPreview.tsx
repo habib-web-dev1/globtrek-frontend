@@ -15,15 +15,14 @@ export default function AIChatPreview() {
             <span className="text-blue-600">GlobeTrek AI.</span>
           </h2>
           <p className="text-lg text-slate-600 mb-8 leading-relaxed font-medium">
-            Not sure where to go? Our AI travel assistant analyzes thousands of
-            destinations to suggest the perfect spot based on your mood, budget,
-            and season.
+            Share your budget, dates and interests. Get a day-by-day plan you
+            can refine as you go.
           </p>
           <ul className="space-y-3 mb-10">
             {[
               "Ask about restaurants & local food",
-              "Summarize guest reviews instantly",
-              "Get local safety & weather tips",
+              "Compare destinations for your budget",
+              "Find activities for a rainy day",
             ].map((item) => (
               <li
                 key={item}
@@ -35,7 +34,7 @@ export default function AIChatPreview() {
             ))}
           </ul>
           <Link
-            href="/login"
+            href="/ai-planner"
             className="inline-flex items-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-bold shadow-lg shadow-blue-100 transition-all"
           >
             <MessageSquareText size={18} /> Open AI Chat
@@ -53,7 +52,7 @@ export default function AIChatPreview() {
                 <h4 className="font-bold text-white text-sm">GlobeTrek AI</h4>
                 <p className="text-xs text-emerald-400 font-bold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block" />
-                  Online
+                  Sample conversation
                 </p>
               </div>
             </div>
@@ -81,11 +80,15 @@ export default function AIChatPreview() {
             {/* Input */}
             <div className="flex gap-2">
               <div className="flex-1 bg-slate-800 rounded-xl px-4 py-3 text-slate-400 text-sm font-medium">
-                Ask anything about travel...
+                Open the trip planner
               </div>
-              <button className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white hover:bg-blue-700 transition-colors">
+              <Link
+                href="/ai-planner"
+                aria-label="Open AI planner"
+                className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white hover:bg-blue-700 transition-colors"
+              >
                 <Sparkles size={16} />
-              </button>
+              </Link>
             </div>
           </div>
         </div>

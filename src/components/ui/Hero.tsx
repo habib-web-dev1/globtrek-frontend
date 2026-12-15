@@ -1,136 +1,121 @@
-import { ArrowRight, Sparkles, MapPin, Star, Shield } from "lucide-react";
+"use client";
+
+import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  MapPin,
+  Search,
+  Sparkles,
+  Compass,
+} from "lucide-react";
+
+const slides = [
+  ["thailand", "Krabi, Thailand"],
+  ["kyoto", "Kyoto, Japan"],
+  ["alps", "Italian Alps"],
+];
 
 export default function Hero() {
+  const [index, setIndex] = useState(0);
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-slate-950">
-      {/* Background Image with parallax feel */}
-      <div
-        className="absolute inset-0 z-0"
-        style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1920&auto=format&fit=crop')",
-          backgroundSize: "cover",
-          backgroundPosition: "center 30%",
-        }}
+    <section
+      aria-label="Travel inspiration"
+      className="relative isolate overflow-hidden bg-slate-900 text-white"
+    >
+      <Image
+        src={`/${slides[index][0]}.jpg`}
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover object-[65%_55%] -z-20"
       />
-      {/* Multi-layer overlay for depth */}
-      <div
-        className="absolute inset-0 z-0"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.65) 50%, rgba(30,58,138,0.75) 100%)",
-        }}
-      />
-      {/* Bottom fade */}
-      <div
-        className="absolute bottom-0 left-0 right-0 h-32 z-0"
-        style={{ background: "linear-gradient(to top, #0f172a, transparent)" }}
-      />
-
-      {/* Floating stat badges */}
-      <div className="absolute top-28 left-6 md:left-20 z-10 hidden md:flex items-center gap-2.5 bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl px-4 py-3 text-white shadow-xl">
-        <Star size={15} className="text-amber-400" fill="currentColor" />
-        <div>
-          <p className="text-xs font-black">4.9 / 5 Rating</p>
-          <p className="text-xs text-white/60 font-medium">12,000+ travelers</p>
-        </div>
-      </div>
-      <div className="absolute top-28 right-6 md:right-20 z-10 hidden md:flex items-center gap-2.5 bg-blue-600/80 backdrop-blur-xl border border-blue-400/30 rounded-2xl px-4 py-3 text-white shadow-xl">
-        <MapPin size={15} />
-        <div>
-          <p className="text-xs font-black">100+ Destinations</p>
-          <p className="text-xs text-blue-200 font-medium">Worldwide</p>
-        </div>
-      </div>
-      <div className="absolute bottom-32 left-6 md:left-20 z-10 hidden lg:flex items-center gap-2.5 bg-emerald-600/70 backdrop-blur-xl border border-emerald-400/30 rounded-2xl px-4 py-3 text-white shadow-xl">
-        <Shield size={15} />
-        <div>
-          <p className="text-xs font-black">Secure Booking</p>
-          <p className="text-xs text-emerald-200 font-medium">
-            Stripe protected
-          </p>
-        </div>
-      </div>
-
-      <div className="container relative z-10 text-center px-4 py-32 max-w-5xl mx-auto">
-        {/* Badge */}
-        <div
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold mb-8 backdrop-blur-sm"
-          style={{
-            background: "rgba(59,130,246,0.15)",
-            borderColor: "rgba(96,165,250,0.4)",
-            color: "#93c5fd",
-          }}
-        >
-          <Sparkles size={14} />
-          <span>AI-Powered Travel Planning</span>
-        </div>
-
-        <h1 className="text-5xl md:text-7xl font-black mb-6 tracking-tight text-white leading-[1.05]">
-          Explore the World <br className="hidden md:block" />
-          <span
-            className="text-transparent bg-clip-text"
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%)",
-            }}
-          >
-            Smarter, Not Harder.
-          </span>
-        </h1>
-
-        <p
-          className="text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed font-medium"
-          style={{ color: "rgba(203,213,225,0.9)" }}
-        >
-          AI-powered travel planning with personalized itineraries, real-time
-          insights, and seamless booking. Your next adventure starts here.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-          <Link
-            href="/destinations"
-            className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-bold shadow-2xl shadow-blue-900/50 transition-all hover:scale-105"
-          >
-            Start Exploring <ArrowRight size={18} />
-          </Link>
+      <div className="absolute inset-0 -z-10 scenery" />
+      <div className="frame flex min-h-[clamp(620px,80svh,850px)] flex-col pt-32 pb-8 sm:pb-11">
+        <div className="my-auto py-9">
           <Link
             href="/ai-planner"
-            className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-bold transition-all hover:scale-105 backdrop-blur-md"
-            style={{
-              background: "rgba(255,255,255,0.1)",
-              border: "1px solid rgba(255,255,255,0.25)",
-              color: "white",
-            }}
+            className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-md hover:bg-white/20"
           >
-            <Sparkles size={16} /> Try AI Planner
+            <Sparkles size={16} /> Plan with AI <ArrowRight size={15} />
           </Link>
+          <h1 className="mt-6 text-[clamp(2.8rem,7.2vw,7rem)] leading-[1.02] tracking-[-.045em] font-bold">
+            Find your next
+            <br />
+            <em className="font-normal text-sky-200 tracking-[-.05em]">
+              escape.
+            </em>
+          </h1>
+          <p className="mt-5 max-w-lg text-base sm:text-lg leading-relaxed text-white/95">
+            Discover handpicked trips and build a personal itinerary with your
+            AI travel planner.
+          </p>
+          <form
+            action="/destinations"
+            role="search"
+            className="mt-8 flex max-w-2xl flex-col rounded-3xl bg-white p-2 text-slate-900 shadow-xl sm:flex-row sm:items-center sm:rounded-full"
+          >
+            <label className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3">
+              <MapPin className="text-blue-600 shrink-0" size={21} />
+              <input
+                className="w-full min-w-0 placeholder:text-slate-500"
+                type="search"
+                name="searchTerm"
+                aria-label="Destination"
+                placeholder="Where to?"
+              />
+            </label>
+            <label className="flex gap-2 items-center border-t sm:border-t-0 sm:border-l border-slate-200 px-4 py-3">
+              <Compass size={20} className="text-blue-600" />
+              <select
+                aria-label="Travel style"
+                name="category"
+                className="bg-white cursor-pointer text-sm font-semibold flex-1"
+              >
+                <option value="">All travel styles</option>
+                {["Adventure", "Luxury", "Budget", "Cultural"].map((style) => (
+                  <option key={style} value={style.toLowerCase()}>
+                    {style}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="flex gap-2 items-center justify-center text-white bg-blue-600 hover:bg-blue-700 rounded-2xl sm:rounded-full py-4 px-6 font-bold cursor-pointer">
+              <Search size={19} />
+              Search
+            </button>
+          </form>
         </div>
-
-        {/* Trust indicators */}
-        <div
-          className="flex flex-wrap items-center justify-center gap-6 text-xs font-bold"
-          style={{ color: "rgba(148,163,184,0.8)" }}
-        >
-          {[
-            "Free cancellation",
-            "Instant confirmation",
-            "24/7 AI support",
-            "Best price guarantee",
-          ].map((t) => (
-            <span key={t} className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full" />
-              {t}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {[ArrowLeft, ArrowRight].map((Icon, i) => (
+              <button
+                key={i}
+                aria-label={i ? "Next photo" : "Previous photo"}
+                onClick={() =>
+                  setIndex(
+                    (index + slides.length + (i ? 1 : -1)) % slides.length,
+                  )
+                }
+                className="rounded-full border border-white/50 bg-black/10 hover:bg-white/25 p-3 cursor-pointer"
+              >
+                <Icon size={18} />
+              </button>
+            ))}
+            <span className="hidden sm:block ml-4 text-sm font-semibold tracking-wider">
+              0{index + 1} &nbsp; / &nbsp; 03
             </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 animate-bounce">
-        <div className="w-6 h-10 rounded-full border-2 border-white/30 flex items-start justify-center pt-2">
-          <div className="w-1 h-2 bg-white/60 rounded-full" />
+          </div>
+          <span
+            aria-live="polite"
+            className="flex gap-2 items-center font-medium text-sm drop-shadow"
+          >
+            <MapPin size={17} />
+            {slides[index][1]}
+          </span>
         </div>
       </div>
     </section>

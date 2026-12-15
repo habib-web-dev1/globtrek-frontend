@@ -5,7 +5,7 @@ const steps = [
     step: "01",
     icon: Search,
     title: "Find Destination",
-    desc: "Search through 100+ AI-vetted global locations filtered by category, budget, and season.",
+    desc: "Browse trips by destination, travel style and budget.",
     iconColor: "text-blue-600",
     iconBg: "bg-blue-100",
     stepColor: "text-blue-200",
@@ -27,7 +27,7 @@ const steps = [
     step: "03",
     icon: Map,
     title: "Start Journey",
-    desc: "Receive your AI-generated itinerary and hit the road. 24/7 support available.",
+    desc: "Check your booking details and refine your itinerary with the AI planner.",
     iconColor: "text-violet-600",
     iconBg: "bg-violet-100",
     stepColor: "text-violet-200",
@@ -38,7 +38,7 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section className="py-32 bg-white">
+    <section className="py-32 bg-slate-50">
       <div className="container mx-auto px-4">
         <div className="text-center mb-16">
           <p className="text-blue-600 font-bold uppercase tracking-widest text-xs mb-2">

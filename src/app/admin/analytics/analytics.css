@@ -1,0 +1,79 @@
+.admin-overview em {
+  font-family: Georgia, serif;
+}
+.admin-overview :is(button, select):enabled {
+  cursor: pointer;
+}
+.admin-overview :focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+.admin-panel {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  background: white;
+  border-radius: 1.5rem;
+  box-shadow: 0 9px 26px -20px #142d5133;
+}
+.admin-block {
+  padding: clamp(1rem, 2.2vw, 1.8rem);
+}
+.admin-block h2 {
+  font-size: clamp(1.18rem, 1.7vw, 1.4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.admin-split {
+  display: grid;
+  gap: 1.5rem;
+}
+.admin-link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: #1d4ed8;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.admin-link:hover {
+  text-decoration: underline;
+}
+.trend-bars {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  background: repeating-linear-gradient(
+    to bottom,
+    #edf1f7 0 1px,
+    transparent 1px 40px
+  );
+  background-size: 100% 161px;
+  background-repeat: no-repeat;
+}
+.trend-bars button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0.35rem;
+}
+.trend-fill {
+  display: block;
+  width: 68%;
+  max-width: 3.6rem;
+  border-radius: 0.65rem 0.65rem 0 0;
+  background: linear-gradient(#60a5fa, #245be4);
+}
+.trend-bars button:is(:hover, [aria-pressed="true"]) .trend-fill {
+  background: #173da6;
+}
+@media (min-width: 1024px) {
+  .admin-split {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 33%);
+  }
+}
+@media (max-width: 480px) {
+  .trend-bars button > span:last-child {
+    white-space: pre-line;
+    text-align: center;
+    margin-inline: auto;
+  }
+}

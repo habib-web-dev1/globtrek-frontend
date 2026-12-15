@@ -1,69 +1,60 @@
-"use client";
+import Link from "next/link";
+import { ArrowUpRight, MapPin } from "lucide-react";
+import {
+  colors,
+  dateLabel,
+  money,
+  type Booking,
+} from "@/app/admin/analytics/metrics";
 
-import { useEffect, useState } from "react";
-import { MapPin, Clock } from "lucide-react";
-import api from "@/services/api";
-
-export default function RecentBookings() {
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api
-      .get("/bookings")
-      .then(({ data }) => setBookings(data.data?.slice(0, 6) || []))
-      .catch(() => setBookings([]))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading)
-    return (
-      <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-16 bg-slate-50 rounded-2xl animate-pulse" />
-        ))}
-      </div>
-    );
-
-  if (!bookings.length)
-    return (
-      <p className="text-slate-400 text-sm font-medium text-center py-8">
-        No bookings yet.
-      </p>
-    );
-
+export default function RecentBookings({ bookings }: { bookings: Booking[] }) {
   return (
-    <div className="space-y-4">
-      {bookings.map((b) => (
-        <div
-          key={b._id}
-          className="flex items-center gap-4 p-4 bg-slate-50 rounded-2xl"
-        >
-          <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
-            <MapPin size={18} className="text-blue-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-bold text-slate-900 text-sm truncate">
-              {b.itemId?.title || "Destination"}
-            </p>
-            <p className="text-xs text-slate-400 font-medium flex items-center gap-1">
-              <Clock size={10} />
-              {new Date(b.createdAt).toLocaleDateString()}
-            </p>
-          </div>
-          <span
-            className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider flex-shrink-0 ${
-              b.status === "confirmed"
-                ? "bg-emerald-100 text-emerald-600"
-                : b.status === "cancelled"
-                  ? "bg-red-100 text-red-600"
-                  : "bg-amber-100 text-amber-600"
-            }`}
+    <section className="admin-panel admin-block">
+      <div className="flex justify-between flex-wrap items-center gap-3">
+        <h2>Recent bookings</h2>
+        <Link href="/admin/bookings" className="admin-link">
+          View all <ArrowUpRight size={16} />
+        </Link>
+      </div>
+      {bookings.length === 0 && (
+        <p className="mt-6 text-slate-600">No bookings in this period.</p>
+      )}
+      <ul className="divide-y divide-slate-100 mt-3">
+        {bookings.slice(0, 6).map((b) => (
+          <li
+            key={b._id}
+            className="py-4 grid gap-3 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7rem_7rem] sm:items-center text-sm"
           >
-            {b.status}
-          </span>
-        </div>
-      ))}
-    </div>
+            <div className="min-w-0 flex gap-3 items-center col-span-2 sm:col-span-1">
+              <span className="size-10 grid place-items-center rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                <MapPin size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold wrap-anywhere">
+                  {b.itemId?.title || "Unlisted destination"}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {dateLabel(Date.parse(b.createdAt))} · {b.quantity}{" "}
+                  {b.quantity === 1 ? "traveler" : "travelers"}
+                </p>
+              </div>
+            </div>
+            <Link
+              className="inline-flex items-center gap-2 capitalize font-semibold hover:underline"
+              href={`/admin/bookings?status=${b.status}`}
+            >
+              <span
+                className="size-2 rounded-full"
+                style={{ background: colors[b.status] }}
+              />
+              {b.status}
+            </Link>
+            <strong className="text-right tabular-nums wrap-anywhere">
+              {money(b.totalPrice)}
+            </strong>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

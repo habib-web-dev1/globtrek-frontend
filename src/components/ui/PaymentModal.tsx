@@ -1,215 +1,346 @@
 "use client";
 
-import { useState } from "react";
-import { loadStripe } from "@stripe/stripe-js";
-import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { X, CreditCard, Lock, CheckCircle, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Stripe } from "@stripe/stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
+import {
+  Elements,
+  CardElement,
+  useStripe,
+  useElements,
+} from "@stripe/react-stripe-js";
+import { CreditCard, Loader2, ShieldCheck, X } from "lucide-react";
 import api from "@/services/api";
+import {
+  money,
+  title,
+  travelers,
+  type Booking,
+} from "@/app/user/bookings/model";
 
-const stripePromise = loadStripe(
-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder"
-);
+type Props = { booking: Booking; onSuccess: () => void; onClose: () => void };
+const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const preview = !key || /demokey|placeholder/i.test(key);
+const test = key?.startsWith("pk_test_");
+let stripeLoader: Promise<Stripe | null> | undefined;
 
-const CARD_STYLE = {
-  style: {
-    base: {
-      fontSize: "15px",
-      fontFamily: "sans-serif",
-      color: "#0f172a",
-      "::placeholder": { color: "#94a3b8" },
-    },
-    invalid: { color: "#ef4444" },
-  },
-};
-
-function CheckoutForm({
-  amount,
-  bookingId,
-  destinationTitle,
+function Checkout({
+  booking: b,
   onSuccess,
   onClose,
-}: {
-  amount: number;
-  bookingId: string;
-  destinationTitle: string;
-  onSuccess: () => void;
-  onClose: () => void;
-}) {
+  providerError,
+}: Props & { providerError: boolean }) {
   const stripe = useStripe();
   const elements = useElements();
-  const [processing, setProcessing] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const lock = useRef(false);
+  const [complete, setComplete] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [cardComplete, setCardComplete] = useState(false);
-  const [succeeded, setSucceeded] = useState(false);
+  const [verifyOnly, setVerifyOnly] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [name, setName] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
+  useEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+  useEffect(() => {
+    if (ready || preview) return;
+    const timer = setTimeout(() => setFailed(true), 18000);
+    return () => clearTimeout(timer);
+  }, [ready]);
 
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) return;
-
-    if (!cardComplete) {
-      setError("Please enter your complete card details including expiry date and CVC.");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (lock.current) return;
+    const card = elements?.getElement(CardElement);
+    if (
+      !verifyOnly &&
+      (!card || !stripe || !complete || name.trim().length < 2)
+    )
       return;
-    }
-
-    setProcessing(true);
+    lock.current = true;
+    setBusy(true);
     setError("");
-
+    let checking = verifyOnly;
     try {
-      const { data } = await api.post("/payments/create-intent", { amount, bookingId });
-      const clientSecret: string = data.data.clientSecret;
-
-      const { error: stripeError, paymentIntent } = await stripe.confirmCardPayment(
-        clientSecret,
-        { payment_method: { card: cardElement } }
+      const { data } = await api.post(
+        "/payments/create-intent",
+        { bookingId: b._id },
+        { timeout: 22000 },
       );
-
-      if (stripeError) {
-        setError(stripeError.message || "Payment failed. Please check your card details.");
+      const intent = data.data;
+      if (
+        intent.bookingId === b._id &&
+        ["paid", "confirmed"].includes(intent.status)
+      ) {
+        onSuccess();
         return;
       }
-
-      if (paymentIntent?.status === "succeeded") {
-        await api.patch(`/bookings/mark-paid/${bookingId}`);
-        setSucceeded(true);
-        setTimeout(() => { onSuccess(); onClose(); }, 2500);
+      if (intent.status === "processing") {
+        setVerifyOnly(true);
+        setError(
+          "Stripe is processing this payment. Check its status again shortly.",
+        );
+        return;
       }
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { message?: string } }; message?: string };
-      setError(
-        e?.response?.data?.message ||
-        e?.message ||
-        "Payment failed. Please try again with a valid card."
+      if (
+        intent.status !== "ready" ||
+        !intent.clientSecret ||
+        intent.amount !== Math.round(b.totalPrice * 100) ||
+        intent.currency !== "usd" ||
+        intent.livemode !== !test
+      ) {
+        setError(
+          "The checkout details changed. Close this window and refresh your bookings.",
+        );
+        return;
+      }
+      if (verifyOnly) {
+        setVerifyOnly(false);
+        setError(
+          "No completed payment found. Review your card details before trying again.",
+        );
+        return;
+      }
+      if (!stripe || !card) return;
+      checking = true;
+      // Let Stripe place its bank authentication challenge above the checkout.
+      const el = dialog.current;
+      el?.close();
+      el?.show();
+      const result = await stripe
+        .confirmCardPayment(intent.clientSecret, {
+          payment_method: { card, billing_details: { name: name.trim() } },
+        })
+        .finally(() => {
+          if (el?.isConnected) {
+            el.close();
+            el.showModal();
+          }
+        });
+      if (result.error) {
+        setVerifyOnly(
+          result.error.type !== "card_error" &&
+            result.error.type !== "validation_error",
+        );
+        setError(result.error.message || "Payment could not be completed.");
+        return;
+      }
+      if (result.paymentIntent?.status !== "succeeded") {
+        setVerifyOnly(true);
+        setError(
+          "Payment hasn’t been verified yet. Check the status before trying again.",
+        );
+        return;
+      }
+      const verified = await api.patch(
+        "/bookings/mark-paid/" + b._id,
+        {},
+        { timeout: 22000 },
       );
+      if (
+        verified.data.data?.bookingId !== b._id ||
+        !["paid", "confirmed"].includes(verified.data.data.status)
+      )
+        throw new Error();
+      onSuccess();
+    } catch {
+      if (checking) {
+        setVerifyOnly(true);
+        setError(
+          "We couldn’t verify the payment yet. Check its status before making another payment.",
+        );
+      } else {
+        setError(
+          "Checkout is unavailable. No card payment was submitted. Refresh your bookings and try again.",
+        );
+      }
     } finally {
-      setProcessing(false);
+      lock.current = false;
+      setBusy(false);
     }
-  };
-
-  if (succeeded) {
-    return (
-      <div className="text-center py-8">
-        <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <CheckCircle size={32} className="text-emerald-600" />
-        </div>
-        <h3 className="text-xl font-black text-slate-900 mb-2">Payment Successful!</h3>
-        <p className="text-slate-500 font-medium text-sm">
-          Your booking is marked as <strong>paid</strong>. The admin will confirm it shortly.
-        </p>
-      </div>
-    );
   }
 
+  const unavailable = failed || providerError;
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
-        <p className="text-xs font-black text-blue-400 uppercase tracking-widest mb-1">Booking for</p>
-        <p className="font-black text-slate-900">{destinationTitle}</p>
-        <p className="text-2xl font-black text-blue-600 mt-1">${amount.toLocaleString()}</p>
-      </div>
-
-      <div className="bg-amber-50 border border-amber-100 rounded-xl p-3 flex items-start gap-2">
-        <AlertCircle size={14} className="text-amber-600 shrink-0 mt-0.5" />
-        <div className="text-xs font-medium text-amber-700">
-          <p className="font-black mb-0.5">Test Mode — Use these details:</p>
-          <p>Card: <span className="font-black">4242 4242 4242 4242</span></p>
-          <p>Expiry: any future date (e.g. <span className="font-black">12/28</span>) · CVC: any 3 digits</p>
+    <>
+      {busy && (
+        <div
+          className="fixed inset-0 z-[201] bg-slate-950/60"
+          aria-hidden="true"
+        />
+      )}
+      <dialog
+        ref={dialog}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!lock.current) onClose();
+        }}
+        aria-labelledby="payment-title"
+        className="fixed inset-0 z-[202] m-auto w-[min(94%,480px)] max-h-[94dvh] rounded-3xl p-5 sm:p-7 text-slate-900 backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm"
+      >
+        <div className="flex justify-between items-center gap-3">
+          <h2
+            id="payment-title"
+            className="flex gap-2 items-center font-extrabold text-xl tracking-tight"
+          >
+            <ShieldCheck className="text-blue-600" />
+            Checkout
+          </h2>
+          <button
+            aria-label="Close checkout"
+            disabled={busy}
+            className="rounded-full bg-slate-100 p-2.5"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
         </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="text-sm font-bold text-slate-700">Card Details</label>
-        <div className={`p-4 bg-slate-50 border rounded-2xl transition-all ${cardComplete ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200"}`}>
-          <CardElement
-            options={CARD_STYLE}
-            onChange={(e) => {
-              setCardComplete(e.complete);
-              if (e.error) setError(e.error.message || "");
-              else if (e.complete) setError("");
-            }}
-          />
+        <div className="bg-slate-50 p-4 my-5 rounded-2xl">
+          <p className="font-bold wrap-anywhere">{title(b)}</p>
+          <p className="text-sm text-slate-600 mt-1">
+            {travelers(b)} · #{b._id.slice(-8).toUpperCase()}
+          </p>
+          <div className="flex flex-wrap gap-2 justify-between items-center border-t border-slate-200 mt-4 pt-3 text-sm font-semibold">
+            Total due{" "}
+            <strong className="text-xl">{money(b.totalPrice)} USD</strong>
+          </div>
         </div>
-        {!cardComplete && !error && (
-          <p className="text-xs text-slate-400 font-medium ml-1">
-            Enter card number, expiry date, and CVC to continue
+        {test && !preview && (
+          <p className="text-amber-950 bg-amber-50 text-sm p-3 rounded-xl mb-4">
+            <strong>Stripe test mode.</strong> Use test card details only. No
+            real money is charged.
           </p>
         )}
-      </div>
-
-      {error && (
-        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-sm font-medium">
-          <AlertCircle size={14} className="shrink-0" /> {error}
-        </div>
-      )}
-
-      <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-        <Lock size={11} /> Secured by Stripe. Card details are never stored.
-      </div>
-
-      <button
-        type="submit"
-        disabled={!stripe || processing || !cardComplete}
-        className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {processing ? (
-          <><Loader2 size={18} className="animate-spin" /> Processing...</>
+        {preview ? (
+          <div className="space-y-5">
+            <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4 text-blue-950">
+              <div className="flex items-center gap-2 font-bold mb-2">
+                <CreditCard size={19} />
+                Checkout preview
+              </div>
+              <p className="text-sm leading-relaxed">
+                Card payments aren’t configured for this preview. No payment has
+                been taken and your booking remains pending.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="booking-btn w-full"
+              onClick={onClose}
+            >
+              Back to bookings
+            </button>
+          </div>
+        ) : unavailable ? (
+          <p role="alert" className="text-rose-700">
+            Card checkout couldn’t load. Close this window and try again later.
+          </p>
         ) : (
-          <><CreditCard size={18} /> Pay ${amount.toLocaleString()}</>
+          <form className="space-y-4" onSubmit={submit}>
+            <label className="block text-sm font-semibold">
+              Name on card
+              <input
+                autoComplete="cc-name"
+                value={name}
+                required
+                minLength={2}
+                disabled={busy || verifyOnly}
+                onChange={(e) => setName(e.target.value)}
+                className="block w-full border border-slate-300 rounded-xl mt-2 p-3 text-base font-normal"
+              />
+            </label>
+            <div>
+              <p className="text-sm font-semibold mb-2">Card details</p>
+              <div className="rounded-xl p-3 border border-slate-300">
+                {!ready && (
+                  <span className="text-slate-500 text-sm">
+                    Loading Stripe…
+                  </span>
+                )}
+                <CardElement
+                  options={{
+                    disabled: busy || verifyOnly,
+                    style: { base: { fontSize: "16px", color: "#0f172a" } },
+                  }}
+                  onReady={() => setReady(true)}
+                  onChange={(event) => {
+                    setComplete(event.complete);
+                    if (!busy && !verifyOnly)
+                      setError(event.error?.message || "");
+                  }}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Stripe processes your card. Once paid, your trip will await
+              confirmation.
+            </p>
+            {error && (
+              <p
+                role="alert"
+                className="text-rose-800 text-sm bg-rose-50 rounded-xl p-3"
+              >
+                {error}
+              </p>
+            )}
+            <button
+              className="booking-btn w-full"
+              disabled={
+                busy ||
+                (!verifyOnly &&
+                  (!stripe || !complete || name.trim().length < 2))
+              }
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="animate-spin" size={18} />
+                  Processing…
+                </>
+              ) : verifyOnly ? (
+                "Check payment status"
+              ) : (
+                <>
+                  <CreditCard size={18} />
+                  Pay {money(b.totalPrice)} USD
+                </>
+              )}
+            </button>
+          </form>
         )}
-      </button>
-
-      {!cardComplete && (
-        <p className="text-center text-xs text-slate-400 font-medium">
-          Complete all card fields above to enable payment
-        </p>
-      )}
-    </form>
+      </dialog>
+    </>
   );
 }
 
-export default function PaymentModal({
-  amount,
-  bookingId,
-  destinationTitle,
-  onSuccess,
-  onClose,
-}: {
-  amount: number;
-  bookingId: string;
-  destinationTitle: string;
-  onSuccess: () => void;
-  onClose: () => void;
-}) {
+export default function PaymentModal(props: Props) {
+  const [provider, setProvider] = useState<Stripe | null>(null);
+  const [failed, setFailed] = useState(!key);
+  useEffect(() => {
+    if (!key || preview) return;
+    let active = true;
+    stripeLoader ??= loadStripe(key);
+    stripeLoader
+      .then((value) => {
+        if (!active) return;
+        if (value) setProvider(value);
+        else setFailed(true);
+      })
+      .catch(() => {
+        stripeLoader = undefined;
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 relative">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
-        >
-          <X size={18} />
-        </button>
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
-            <ShieldCheck size={20} className="text-blue-600" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-slate-900">Secure Payment</h2>
-            <p className="text-xs text-slate-400 font-medium">Powered by Stripe</p>
-          </div>
-        </div>
-        <Elements stripe={stripePromise}>
-          <CheckoutForm
-            amount={amount}
-            bookingId={bookingId}
-            destinationTitle={destinationTitle}
-            onSuccess={onSuccess}
-            onClose={onClose}
-          />
-        </Elements>
-      </div>
-    </div>
+    <Elements stripe={provider}>
+      <Checkout {...props} providerError={failed} />
+    </Elements>
   );
 }

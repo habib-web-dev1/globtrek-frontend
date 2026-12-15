@@ -1,0 +1,69 @@
+.trip-detail button:enabled {
+  cursor: pointer;
+}
+.trip-detail h2 {
+  font-size: clamp(1.6rem, 2.35vw, 2.2rem);
+  letter-spacing: -0.04em;
+  font-weight: 800;
+  line-height: 1.18;
+}
+.trip-detail .trip-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-weight: 800;
+  color: #1d56d6;
+  margin-bottom: 0.65rem;
+}
+.trip-detail .glass {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ffffff65;
+  background: #02152d70;
+  backdrop-filter: blur(12px);
+}
+.trip-detail .glass:hover {
+  background: #02152daa;
+}
+.trip-detail .booking-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #2059df;
+  color: white;
+  font-weight: 700;
+  text-align: center;
+}
+.trip-detail .booking-action:hover {
+  background: #1444bb;
+}
+.trip-detail .booking-action:disabled {
+  opacity: 0.6;
+}
+.trip-detail .quantity-button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #cbd5e1;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: white;
+  color: #1444bb;
+}
+.trip-detail .quantity-button:disabled {
+  opacity: 0.4;
+}
+.trip-detail .quantity-button:hover:enabled {
+  background: #eff6ff;
+}
+body:has(.trip-detail dialog[open]) {
+  overflow: hidden;
+}

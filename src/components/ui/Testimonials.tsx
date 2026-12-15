@@ -53,11 +53,10 @@ export default function Testimonials() {
             </span>
           </h2>
           <p className="text-slate-400 font-medium mt-4 max-w-md mx-auto">
-            Join thousands of happy travelers who plan smarter with GlobeTrek
-            AI.
+            Sample stories from three different travel styles.
           </p>
         </div>
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6">
           {reviews.map((r) => (
             <div
               key={r.name}

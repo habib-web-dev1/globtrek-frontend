@@ -1,0 +1,72 @@
+.planner button:enabled {
+  cursor: pointer;
+}
+.planner :focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+.planner em {
+  font-family: Georgia, serif;
+}
+.planner .plan-field {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.plan-field span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.plan-field svg {
+  width: 16px;
+  height: 16px;
+  color: #2563eb;
+}
+.plan-field input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dce3ed;
+  border-radius: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  background: #f8fafc;
+}
+.plan-field input:focus {
+  background: white;
+}
+.planner .panel {
+  border-radius: 1.6rem;
+  background: white;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 28px -18px #142d511f;
+}
+.planner .conversation {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+  overflow-anchor: none;
+}
+.planner textarea {
+  field-sizing: content;
+  min-height: 3rem;
+  max-height: 9rem;
+}
+.planner .chatbox {
+  min-height: 38rem;
+}
+@media (max-width: 1023px) {
+  .planner .chatbox {
+    min-height: 0;
+  }
+  .planner .chatbox[data-active="true"] {
+    height: clamp(420px, calc(100dvh - 7rem), 820px);
+  }
+}
+@media (min-width: 1024px) {
+  .planner .chatbox {
+    height: clamp(660px, 78dvh, 860px);
+    position: sticky;
+    top: 5.7rem;
+  }
+}

@@ -1,508 +1,474 @@
 "use client";
-
-import { useState, useEffect, useCallback } from "react";
-import {
-  Loader2,
-  Plus,
-  MapPin,
-  Star,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Pencil,
-  Trash2,
-  X,
-  Check,
-  ShieldAlert,
-} from "lucide-react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import api from "@/services/api";
+import {
+  ArrowLeft,
+  Plus,
+  RefreshCw,
+  Search,
+  LayoutGrid,
+  List,
+  MapPin,
+  Star,
+  ExternalLink,
+  Pencil,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+} from "lucide-react";
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 import { useAuthStore } from "@/store/authStore";
+import api from "@/services/api";
+import Editor, { Photo } from "./Editor";
+import {
+  categories,
+  availability,
+  label,
+  money,
+  sorts,
+  type Listing,
+  type Action,
+} from "./catalog";
+import "./catalog.css";
 
-const PAGE_SIZE = 12;
-const CAT_COLORS: Record<string, string> = {
-  adventure: "bg-orange-100 text-orange-700",
-  luxury: "bg-purple-100 text-purple-700",
-  budget: "bg-emerald-100 text-emerald-700",
-  cultural: "bg-blue-100 text-blue-700",
+const defaults = {
+  search: "",
+  category: "",
+  status: "",
+  sort: String(sorts[0][0]),
+  page: 1,
 };
-
-type FormData = {
-  title: string;
-  description: string;
-  location: string;
-  price: string;
-  category: string;
-  images: string;
-  rating: string;
-  tags: string;
-};
-const EMPTY_FORM: FormData = {
-  title: "",
-  description: "",
-  location: "",
-  price: "",
-  category: "adventure",
-  images: "",
-  rating: "4.5",
-  tags: "",
-};
-
-function DestinationForm({
-  initial,
-  onSave,
-  onCancel,
-  saving,
-}: {
-  initial: FormData;
-  onSave: (f: FormData) => void;
-  onCancel: () => void;
-  saving: boolean;
-}) {
-  const [form, setForm] = useState(initial);
-  const set = (k: keyof FormData, v: string) =>
-    setForm((p) => ({ ...p, [k]: v }));
-
+const limit = 12;
+export default function Page() {
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(form);
-      }}
-      className="grid grid-cols-1 md:grid-cols-2 gap-4"
-    >
-      {(
-        [
-          ["Title", "title", "text", "e.g. Machu Picchu Trek"],
-          ["Location", "location", "text", "e.g. Cusco, Peru"],
-          ["Price ($)", "price", "number", "e.g. 1299"],
-          ["Rating (0-5)", "rating", "number", "e.g. 4.8"],
-          ["Image URL", "images", "text", "https://images.unsplash.com/..."],
-          ["Tags (comma separated)", "tags", "text", "hiking, mountains"],
-        ] as [string, keyof FormData, string, string][]
-      ).map(([label, key, type, ph]) => (
-        <div key={key} className="space-y-1">
-          <label className="text-xs font-black text-slate-500 uppercase tracking-widest">
-            {label}
-          </label>
-          <input
-            type={type}
-            required={key !== "tags"}
-            placeholder={ph}
-            value={form[key]}
-            onChange={(e) => set(key, e.target.value)}
-            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-          />
-        </div>
-      ))}
-      <div className="space-y-1">
-        <label className="text-xs font-black text-slate-500 uppercase tracking-widest">
-          Category
-        </label>
-        <select
-          value={form.category}
-          onChange={(e) => set("category", e.target.value)}
-          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 transition-all"
-        >
-          {["adventure", "luxury", "budget", "cultural"].map((c) => (
-            <option key={c} value={c}>
-              {c.charAt(0).toUpperCase() + c.slice(1)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="md:col-span-2 space-y-1">
-        <label className="text-xs font-black text-slate-500 uppercase tracking-widest">
-          Description
-        </label>
-        <textarea
-          required
-          rows={3}
-          placeholder="Describe this destination..."
-          value={form.description}
-          onChange={(e) => set("description", e.target.value)}
-          className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all resize-none"
-        />
-      </div>
-      <div className="md:col-span-2 flex gap-3">
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 transition-all disabled:opacity-60"
-        >
-          {saving ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <Check size={15} />
-          )}{" "}
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all"
-        >
-          <X size={15} /> Cancel
-        </button>
-      </div>
-    </form>
+    <ProtectedRoute requiredRole="ADMIN">
+      <Catalog />
+    </ProtectedRoute>
   );
 }
 
-function AdminItemsContent() {
-  const { isDemoAdmin } = useAuthStore();
-  const [items, setItems] = useState<any[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [showAdd, setShowAdd] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/items", {
-        params: { searchTerm: search, page, limit: PAGE_SIZE },
-      });
-      setItems(data.data || []);
-      setTotal(data.meta?.total || 0);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [search, page]);
+function Catalog() {
+  const demo = useAuthStore((s) => s.isDemoAdmin);
+  const [query, setQuery] = useState(defaults);
+  const [grid, setGrid] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    items: Listing[];
+    total: number;
+    failed?: boolean;
+  }>();
+  const [action, setAction] = useState<Action>();
+  const [notice, setNotice] = useState("");
+  const { search, category, status, sort, page } = query;
+  const key = JSON.stringify([query, revision]);
+  const data = result?.key === key ? result : null;
+  const pages = Math.ceil((data?.total ?? 0) / limit);
+  const refresh = () => setRevision((v) => v + 1);
+  function change(values: Partial<typeof defaults>) {
+    setQuery({ ...query, page: 1, ...values });
+  }
 
   useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(
+      async () => {
+        try {
+          const { data } = await api.get("/items", {
+            signal,
+            params: {
+              page,
+              limit,
+              sort,
+              searchTerm: search.trim() || undefined,
+              category: category || undefined,
+              status: status || undefined,
+            },
+          });
+          if (signal.aborted) return;
+          const total = data.meta.total;
+          if (page > 1 && page > Math.ceil(total / limit)) {
+            setQuery((q) => ({
+              ...q,
+              page: Math.max(1, Math.ceil(total / limit)),
+            }));
+            return;
+          }
+          setResult({ key, items: data.data, total });
+        } catch {
+          if (!signal.aborted)
+            setResult({ key, failed: true, items: [], total: 0 });
+        }
+      },
+      search ? 300 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, search, page, category, status, sort]);
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-
-  const itemToForm = (item: any): FormData => ({
-    title: item.title || "",
-    description: item.description || "",
-    location: item.location || "",
-    price: String(item.price || ""),
-    category: item.category || "adventure",
-    images: (item.images || []).join(", "),
-    rating: String(item.rating || "4.5"),
-    tags: (item.tags || []).join(", "),
-  });
-
-  const parseForm = (f: FormData) => ({
-    ...f,
-    price: Number(f.price),
-    rating: Number(f.rating),
-    images: f.images
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-    tags: f.tags
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  });
-
-  const handleCreate = async (f: FormData) => {
-    if (isDemoAdmin) return;
-    setSaving(true);
-    try {
-      await api.post("/items", parseForm(f));
-      setShowAdd(false);
-      fetchItems();
-    } catch {
-      /* ignore */
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleEdit = async (f: FormData) => {
-    if (isDemoAdmin || !editId) return;
-    setSaving(true);
-    try {
-      await api.patch(`/items/${editId}`, parseForm(f));
-      setEditId(null);
-      fetchItems();
-    } catch {
-      /* ignore */
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (isDemoAdmin) return;
-    if (!confirm("Delete this destination?")) return;
-    try {
-      await api.delete(`/items/${id}`);
-      fetchItems();
-    } catch {
-      /* ignore */
-    }
-  };
+  function saved() {
+    setNotice(
+      action?.kind === "create"
+        ? "Destination added."
+        : action?.kind === "delete"
+          ? "Destination deleted."
+          : "Changes saved.",
+    );
+    if (action?.kind === "create") setQuery(defaults);
+    setAction(undefined);
+    refresh();
+  }
+  function go(page: number) {
+    change({ page });
+    document.getElementById("catalog-tools")?.scrollIntoView();
+  }
 
   return (
-    <div className="pt-28 pb-20 bg-slate-50 min-h-screen">
-      <div className="container mx-auto px-4">
-        {/* Demo admin notice */}
-        {isDemoAdmin && (
-          <div className="mb-6 flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
-            <ShieldAlert size={18} className="text-amber-600 shrink-0" />
-            <div>
-              <p className="font-black text-amber-800 text-sm">
-                Demo Admin Mode
-              </p>
-              <p className="text-amber-600 text-xs font-medium">
-                You can browse all destinations but cannot add, edit, or delete.
-              </p>
-            </div>
-          </div>
-        )}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <main
+      className={
+        "min-h-screen bg-slate-50 pb-20 text-slate-900 " +
+        (demo ? "pt-32" : "pt-24 sm:pt-28")
+      }
+    >
+      <div className="mx-auto w-[92%] max-w-7xl sm:w-[88%]">
+        <header className="relative isolate flex flex-wrap items-end justify-between gap-6 overflow-hidden rounded-3xl bg-slate-900 p-6 text-white sm:p-10">
+          <Image
+            src="/kyoto.jpg"
+            fill
+            priority
+            alt=""
+            className="-z-20 object-cover object-[60%_47%]"
+          />
+          <div className="absolute inset-0 -z-10 bg-linear-to-r from-slate-950/95 via-slate-950/70 to-slate-950/30" />
           <div>
-            <h1 className="text-3xl font-black text-slate-900">
-              Manage <span className="text-blue-600">Destinations</span>
+            <Link
+              href="/admin/analytics"
+              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-sky-200 hover:underline"
+            >
+              <ArrowLeft size={15} /> Admin dashboard
+            </Link>
+            <h1 className="mt-5 text-[clamp(2rem,4.6vw,4rem)] font-bold leading-tight tracking-tight">
+              Destination{" "}
+              <em className="font-serif font-normal text-sky-200">catalog</em>
             </h1>
-            <p className="text-slate-500 font-medium mt-1">
-              {total} destinations in database
+            <p className="mt-2 text-sm text-slate-200">
+              {demo
+                ? "Read-only preview · Browse listings and check availability."
+                : "Manage listings, prices and availability."}
             </p>
           </div>
-          <div className="flex gap-3">
-            <div className="relative">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                size={15}
-              />
-              <input
-                type="text"
-                placeholder="Search..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all w-44"
-              />
-            </div>
+          <button
+            className="catalog-btn primary"
+            disabled={demo}
+            onClick={() => setAction({ kind: "create" })}
+          >
+            <Plus size={18} /> Add destination
+          </button>
+        </header>
+        {notice && (
+          <div
+            role="status"
+            className="mt-4 flex justify-between rounded-xl bg-emerald-100 p-4 text-sm text-emerald-900"
+          >
+            {notice}
+            <button onClick={() => setNotice("")}>Dismiss</button>
+          </div>
+        )}
+        <section
+          id="catalog-tools"
+          aria-label="Catalog controls"
+          className="mt-6 grid scroll-mt-32 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]"
+        >
+          <label className="relative">
+            <Search
+              size={18}
+              className="absolute left-3 top-3.5 text-slate-400"
+            />
+            <input
+              type="search"
+              aria-label="Search destinations"
+              className="pl-10"
+              placeholder="Search destinations, locations, tags"
+              value={search}
+              onChange={(e) => change({ search: e.target.value })}
+            />
+          </label>
+          <select
+            aria-label="Category"
+            value={category}
+            onChange={(e) => change({ category: e.target.value })}
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {label(c)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Availability"
+            value={status}
+            onChange={(e) => change({ status: e.target.value })}
+          >
+            <option value="">All statuses</option>
+            {availability.map((c) => (
+              <option key={c} value={c}>
+                {label(c)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Sort by"
+            value={sort}
+            onChange={(e) => change({ sort: e.target.value })}
+          >
+            {sorts.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </section>
+        <div className="my-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 aria-live="polite" className="font-bold">
+              {!data
+                ? "Loading…"
+                : data.failed
+                  ? "Catalog unavailable"
+                  : data.total + " destination" + (data.total === 1 ? "" : "s")}
+            </h2>
+            {(search || status || category || sort !== defaults.sort) && (
+              <button
+                className="text-sm font-semibold text-sky-700 hover:underline"
+                onClick={() => setQuery(defaults)}
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+          <div className="flex gap-1">
             <button
-              onClick={() => {
-                setShowAdd(!showAdd);
-                setEditId(null);
-              }}
-              disabled={isDemoAdmin}
-              title={
-                isDemoAdmin
-                  ? "Demo admin cannot add destinations"
-                  : "Add new destination"
-              }
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-md ${isDemoAdmin ? "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none" : "bg-blue-600 text-white hover:bg-blue-700 shadow-blue-200"}`}
+              className="catalog-icon"
+              aria-label="Refresh catalog"
+              disabled={!data}
+              onClick={refresh}
             >
-              <Plus size={15} /> Add New
+              <RefreshCw size={16} />
+            </button>
+            <button
+              className="catalog-icon"
+              aria-label="Grid view"
+              aria-pressed={grid}
+              onClick={() => setGrid(true)}
+            >
+              <LayoutGrid size={18} />
+            </button>
+            <button
+              className="catalog-icon"
+              aria-label="List view"
+              aria-pressed={!grid}
+              onClick={() => setGrid(false)}
+            >
+              <List size={19} />
             </button>
           </div>
         </div>
-
-        {showAdd && (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-7 mb-8">
-            <h3 className="text-lg font-black text-slate-900 mb-5">
-              Add New Destination
-            </h3>
-            <DestinationForm
-              initial={EMPTY_FORM}
-              onSave={handleCreate}
-              onCancel={() => setShowAdd(false)}
-              saving={saving}
-            />
-          </div>
-        )}
-
-        {loading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="animate-spin text-blue-600" size={36} />
+        {data && !data.items.length ? (
+          <div className="rounded-3xl border border-slate-200 bg-white px-5 py-16 text-center">
+            <Compass className="mx-auto text-sky-600" size={36} />
+            <p className="my-5 font-semibold">
+              {data.failed
+                ? "We couldn’t load the catalog."
+                : search || category || status
+                  ? "No destinations match these filters."
+                  : "No destinations yet."}
+            </p>
+            {data.failed ? (
+              <button className="catalog-btn" onClick={refresh}>
+                Try again
+              </button>
+            ) : search || category || status ? (
+              <button
+                className="catalog-btn"
+                onClick={() => setQuery(defaults)}
+              >
+                Clear filters
+              </button>
+            ) : null}
           </div>
         ) : (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 mb-8">
-              {items.map((item: any) => (
-                <div
-                  key={item._id}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-all group"
-                >
-                  {editId === item._id ? (
-                    <div className="p-5">
-                      <p className="text-sm font-black text-slate-700 mb-4">
-                        Editing: {item.title}
-                      </p>
-                      <DestinationForm
-                        initial={itemToForm(item)}
-                        onSave={handleEdit}
-                        onCancel={() => setEditId(null)}
-                        saving={saving}
-                      />
+          <div
+            className={
+              grid ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-3"
+            }
+          >
+            {!data
+              ? Array.from({ length: 6 }, (_, i) => (
+                  <div
+                    key={i}
+                    className={
+                      "rounded-2xl bg-slate-200 motion-safe:animate-pulse " +
+                      (grid ? "h-80" : "h-36")
+                    }
+                  />
+                ))
+              : data.items.map((item) => (
+                  <article
+                    key={item._id}
+                    className={
+                      "group flex min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition hover:shadow-md " +
+                      (grid ? "flex-col" : "flex-col sm:flex-row")
+                    }
+                  >
+                    <div
+                      className={
+                        "relative overflow-hidden bg-slate-100 " +
+                        (grid
+                          ? "aspect-[2/1]"
+                          : "h-32 sm:h-auto sm:w-48 sm:shrink-0")
+                      }
+                    >
+                      <Photo src={item.images?.[0]} />
+                      <span
+                        className={
+                          "absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold shadow-sm " +
+                          (item.status === "sold-out"
+                            ? "bg-amber-50 text-amber-900"
+                            : item.status === "archived"
+                              ? "bg-slate-100 text-slate-700"
+                              : "bg-emerald-50 text-emerald-800")
+                        }
+                      >
+                        {label(item.status ?? "available")}
+                      </span>
                     </div>
-                  ) : (
-                    <>
-                      <div className="relative h-40 overflow-hidden">
-                        <Image
-                          src={
-                            item.images?.[0] ||
-                            "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=400"
-                          }
-                          alt={item.title}
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                          unoptimized
-                        />
-                        <div
-                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-black ${CAT_COLORS[item.category] || "bg-slate-100 text-slate-600"}`}
-                        >
-                          {item.category}
+                    <div
+                      className={
+                        "flex min-w-0 flex-1 flex-col justify-between gap-4 p-5 " +
+                        (grid ? "" : "lg:flex-row lg:items-center")
+                      }
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-3 text-xs font-bold">
+                          <span className="uppercase tracking-wider text-sky-700">
+                            {label(item.category)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Star
+                              size={14}
+                              className="fill-amber-400 text-amber-400"
+                            />
+                            {item.rating ?? "—"}
+                          </span>
                         </div>
-                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <h3 className="mt-2 text-xl font-bold tracking-tight">
                           <button
-                            onClick={() => {
-                              if (!isDemoAdmin) {
-                                setEditId(item._id);
-                                setShowAdd(false);
-                              }
-                            }}
-                            disabled={isDemoAdmin}
-                            title={
-                              isDemoAdmin ? "Demo admin cannot edit" : "Edit"
-                            }
-                            className={`p-1.5 bg-white rounded-lg shadow transition-all ${isDemoAdmin ? "text-slate-300 cursor-not-allowed" : "text-blue-600 hover:bg-blue-600 hover:text-white"}`}
+                            className="text-left wrap-anywhere hover:text-sky-700"
+                            onClick={() => setAction({ kind: "details", item })}
                           >
-                            <Pencil size={13} />
+                            {item.title}
                           </button>
-                          <button
-                            onClick={() => handleDelete(item._id)}
-                            disabled={isDemoAdmin}
-                            title={
-                              isDemoAdmin
-                                ? "Demo admin cannot delete"
-                                : "Delete"
-                            }
-                            className={`p-1.5 bg-white rounded-lg shadow transition-all ${isDemoAdmin ? "text-slate-300 cursor-not-allowed" : "text-red-500 hover:bg-red-600 hover:text-white"}`}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <h3 className="font-black text-slate-900 text-sm mb-1 line-clamp-1">
-                          {item.title}
                         </h3>
-                        <div className="flex items-center gap-1 text-slate-400 text-xs mb-2">
-                          <MapPin size={11} />
-                          <span className="font-medium truncate">
-                            {item.location}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="font-black text-blue-600">
-                            ${item.price}
-                          </span>
-                          <div className="flex items-center gap-1 text-amber-500">
-                            <Star size={11} fill="currentColor" />
-                            <span className="text-xs font-bold text-slate-600">
-                              {item.rating}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
+                        <p className="mt-1 flex items-center gap-1 text-sm text-slate-500 wrap-anywhere">
+                          <MapPin size={15} className="shrink-0" />
+                          {item.location}
+                        </p>
+                      </div>
+                      <div
+                        className={
+                          "flex flex-wrap items-center justify-between gap-2 " +
+                          (grid ? "border-t border-slate-100 pt-3" : "lg:gap-8")
+                        }
+                      >
+                        <strong className="text-lg">{money(item.price)}</strong>
+                        <div className="flex gap-1">
                           <Link
-                            href={`/destinations/${item._id}`}
-                            className="flex-1 text-center py-1.5 bg-slate-50 hover:bg-blue-50 hover:text-blue-600 text-slate-600 rounded-lg text-xs font-bold transition-all border border-slate-100"
+                            className="catalog-icon"
+                            title="View public page"
+                            aria-label={"View " + item.title}
+                            href={"/destinations/" + item._id}
                           >
-                            View
+                            <ExternalLink size={16} />
                           </Link>
                           <button
-                            onClick={() => {
-                              if (!isDemoAdmin) {
-                                setEditId(item._id);
-                                setShowAdd(false);
-                              }
-                            }}
-                            disabled={isDemoAdmin}
-                            title={
-                              isDemoAdmin ? "Demo admin cannot edit" : "Edit"
-                            }
-                            className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center justify-center gap-1 ${isDemoAdmin ? "bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed" : "bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 border-blue-100"}`}
+                            className="catalog-icon"
+                            title="Edit"
+                            aria-label={"Edit " + item.title}
+                            disabled={demo}
+                            onClick={() => setAction({ kind: "edit", item })}
                           >
-                            <Pencil size={11} /> Edit
+                            <Pencil size={16} />
+                          </button>
+                          <button
+                            className="catalog-icon remove"
+                            title="Delete"
+                            aria-label={"Delete " + item.title}
+                            disabled={demo}
+                            onClick={() => setAction({ kind: "delete", item })}
+                          >
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2">
+                    </div>
+                  </article>
+                ))}
+          </div>
+        )}
+        {pages > 1 && (
+          <nav
+            aria-label="Catalog pages"
+            className="mt-8 flex flex-wrap justify-center gap-1"
+          >
+            <button
+              className="catalog-icon"
+              aria-label="Previous page"
+              disabled={page === 1}
+              onClick={() => go(page - 1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) =>
+              n === 1 || n === pages || Math.abs(page - n) <= 1 ? (
                 <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-sm text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  key={n}
+                  className="catalog-icon"
+                  aria-current={page === n ? "page" : undefined}
+                  onClick={() => go(n)}
                 >
-                  <ChevronLeft size={16} /> Prev
+                  {n}
                 </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter(
-                    (p) =>
-                      p === 1 || p === totalPages || Math.abs(p - page) <= 1,
-                  )
-                  .reduce<(number | "...")[]>((acc, p, idx, arr) => {
-                    if (idx > 0 && p - (arr[idx - 1] as number) > 1)
-                      acc.push("...");
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map((p, i) =>
-                    p === "..." ? (
-                      <span
-                        key={`e${i}`}
-                        className="px-2 text-slate-400 font-bold"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={p}
-                        onClick={() => setPage(p as number)}
-                        className={`w-10 h-10 rounded-xl font-bold text-sm transition-all ${page === p ? "bg-blue-600 text-white shadow-md shadow-blue-200" : "bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600"}`}
-                      >
-                        {p}
-                      </button>
-                    ),
-                  )}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-sm text-slate-600 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                >
-                  Next <ChevronRight size={16} />
-                </button>
-              </div>
+              ) : Math.abs(page - n) === 2 ? (
+                <span key={n} className="self-center">
+                  …
+                </span>
+              ) : null,
             )}
-          </>
+            <button
+              className="catalog-icon"
+              aria-label="Next page"
+              disabled={page === pages}
+              onClick={() => go(page + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </nav>
+        )}
+        {action && (
+          <Editor
+            action={action}
+            readOnly={demo}
+            close={() => setAction(undefined)}
+            saved={saved}
+          />
         )}
       </div>
-    </div>
-  );
-}
-
-export default function AdminItems() {
-  return (
-    <ProtectedRoute requiredRole="ADMIN">
-      <AdminItemsContent />
-    </ProtectedRoute>
+    </main>
   );
 }

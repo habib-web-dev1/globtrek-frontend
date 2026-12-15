@@ -1,0 +1,119 @@
+.booking-page em {
+  font-family: Georgia, serif;
+}
+.booking-page :is(button:enabled, select) {
+  cursor: pointer;
+}
+.booking-page button:disabled {
+  opacity: 0.55;
+}
+.booking-page :is(button, a, select):focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+.booking-btn,
+.booking-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.1rem;
+  border-radius: 0.9rem;
+  color: white;
+  background: #2059df;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+.booking-btn:enabled:hover {
+  background: #1746b7;
+}
+.booking-btn.secondary,
+.booking-filter {
+  background: white;
+  color: #334155;
+  border: 1px solid #dbe3ee;
+}
+.booking-btn.secondary:hover,
+.booking-filter:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.booking-filter {
+  padding: 0.65rem 1rem;
+  border-radius: 2rem;
+}
+.booking-filter span {
+  opacity: 0.8;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.booking-filter[aria-pressed="true"] {
+  background: #1d56da;
+  border-color: #1d56da;
+  color: white;
+}
+.booking-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 4rem 1rem;
+  text-align: center;
+  border-radius: 1.5rem;
+  background: white;
+}
+.trip-ticket dt {
+  color: #475569;
+  margin-bottom: 0.35rem;
+}
+.trip-ticket dd {
+  font-weight: 700;
+}
+body:has(.booking-page dialog[open]) {
+  overflow: hidden;
+}
+@media (max-width: 520px) {
+  .booking-filter {
+    padding: 0.65rem 0.9rem;
+    font-size: 0.81rem;
+  }
+  .booking-page article .booking-btn {
+    flex: 1 0 auto;
+  }
+  .booking-page article .booking-btn:first-child {
+    padding-inline: 0.75rem;
+  }
+  .booking-page article div:has(> .booking-btn) {
+    width: 100%;
+  }
+}
+@media print {
+  body:has(.trip-ticket[open]) {
+    overflow: visible;
+  }
+  body:has(.trip-ticket[open])
+    :is(nav, footer, .booking-page > div, .trip-ticket button) {
+    display: none !important;
+  }
+  .booking-page:has(.trip-ticket) {
+    padding: 0;
+    min-height: 0;
+  }
+  .trip-ticket[open] {
+    position: static;
+    margin: 0 auto;
+    overflow: visible;
+    max-height: none;
+    width: 100%;
+    border: 1px solid #cbd5e1;
+  }
+  .trip-ticket[open] header,
+  .trip-ticket[open] header * {
+    color: #0f172a;
+    background: white;
+  }
+  .trip-ticket::backdrop {
+    background: transparent;
+  }
+}

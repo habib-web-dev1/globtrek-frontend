@@ -1,0 +1,79 @@
+body:has(.catalog-editor[open]) {
+  overflow: hidden;
+}
+.catalog-btn,
+.catalog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: #475569;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    color 0.2s;
+  cursor: pointer;
+}
+.catalog-btn {
+  padding: 0.72rem 1rem;
+}
+.catalog-icon {
+  width: 2.375rem;
+  height: 2.375rem;
+}
+.catalog-icon:hover,
+.catalog-btn:hover {
+  color: #0369a1;
+  background: #f0f9ff;
+}
+.catalog-icon[aria-pressed="true"],
+.catalog-icon[aria-current] {
+  background: #0f172a;
+  color: white;
+}
+.catalog-btn.primary {
+  background: #0369a1;
+  border-color: transparent;
+  color: white;
+}
+.catalog-btn.primary:hover {
+  background: #075985;
+}
+.catalog-btn.danger,
+.catalog-icon.remove:hover {
+  background: #be123c;
+  color: white;
+}
+.catalog-btn:disabled,
+.catalog-icon:disabled {
+  cursor: not-allowed;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.catalog-editor :is(input, textarea, select),
+#catalog-tools :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #0f172a;
+}
+#catalog-tools input {
+  padding-left: 2.5rem;
+}
+.catalog-editor [aria-invalid="true"] {
+  border-color: #e11d48;
+}
+.catalog-editor :focus-visible,
+#catalog-tools :focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}

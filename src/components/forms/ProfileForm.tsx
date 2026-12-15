@@ -1,70 +1,142 @@
 "use client";
 
-import { useState } from "react";
-import { User, Mail, CheckCircle } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, Loader2, PenLine, X } from "lucide-react";
+import { useAuthStore, type AuthUser } from "@/store/authStore";
+import api from "@/services/api";
 
-export default function ProfileForm({ user }: { user: any }) {
-  const [saved, setSaved] = useState(false);
+export default function ProfileForm({ user }: { user: AuthUser }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState(user.name);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
+  const updateName = useAuthStore((state) => state.updateName);
+  const saving = status === "saving";
+  const invalid = name.trim().length < 2;
 
-  const handleSave = (e: React.FormEvent) => {
+  async function save(e: FormEvent) {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  };
+    if (saving || invalid || name.trim() === user.name) return;
+    setStatus("saving");
+    try {
+      const { data } = await api.patch(
+        "/users/me",
+        { name: name.trim() },
+        { timeout: 18000 },
+      );
+      if (!data.success || typeof data.data?.name !== "string")
+        throw new Error();
+      if (useAuthStore.getState().user?._id !== user._id) return;
+      updateName(data.data.name);
+      setName(data.data.name);
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+    }
+  }
 
   return (
-    <div>
-      <h3 className="text-2xl font-black text-slate-900 mb-8">Edit Profile</h3>
-      <form onSubmit={handleSave} className="space-y-6 max-w-lg">
-        <div className="space-y-2">
-          <label className="text-sm font-bold text-slate-700 ml-1">
-            Full Name
-          </label>
-          <div className="relative">
-            <User
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              size={18}
-            />
-            <input
-              type="text"
-              defaultValue={user?.name}
-              className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none font-medium"
-            />
+    <>
+      <button
+        className="dash-action border border-white/50 bg-slate-950/30 hover:bg-slate-950/50 backdrop-blur-sm"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setName(user.name);
+          setStatus("idle");
+          dialog.current?.showModal();
+        }}
+      >
+        <PenLine size={16} />
+        Edit profile
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="profile-title"
+        onCancel={(event) => {
+          if (saving) event.preventDefault();
+        }}
+        className="m-auto w-[min(92%,460px)] max-h-[90dvh] rounded-3xl text-slate-900 backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+      >
+        <form onSubmit={save} className="p-6 sm:p-8 space-y-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="profile-title"
+              className="text-2xl font-extrabold tracking-tight"
+            >
+              Edit profile
+            </h2>
+            <button
+              type="button"
+              aria-label="Close profile"
+              className="bg-slate-100 rounded-full p-2.5"
+              disabled={saving}
+              onClick={() => dialog.current?.close()}
+            >
+              <X size={18} />
+            </button>
           </div>
-        </div>
-        <div className="space-y-2">
-          <label className="text-sm font-bold text-slate-700 ml-1">
-            Email Address
-          </label>
-          <div className="relative">
-            <Mail
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              size={18}
-            />
+          <div>
+            <label htmlFor="profile-name" className="text-sm font-bold">
+              Full name
+            </label>
             <input
+              id="profile-name"
+              autoComplete="name"
+              className="mt-2 w-full border border-slate-300 rounded-xl p-3.5"
+              value={name}
+              disabled={saving}
+              required
+              aria-invalid={invalid}
+              onChange={(e) => {
+                setName(e.target.value);
+                setStatus("idle");
+              }}
+            />
+            {invalid && (
+              <p role="alert" className="text-rose-700 text-sm mt-2">
+                Use at least two characters.
+              </p>
+            )}
+          </div>
+          <div>
+            <label htmlFor="profile-email" className="text-sm font-bold">
+              Email address
+            </label>
+            <input
+              id="profile-email"
               type="email"
-              defaultValue={user?.email}
-              disabled
-              className="w-full pl-12 pr-4 py-4 bg-slate-100 border border-slate-200 rounded-2xl outline-none font-medium text-slate-400 cursor-not-allowed"
+              value={user.email}
+              readOnly
+              className="mt-2 w-full bg-slate-100 text-slate-600 p-3.5 rounded-xl"
             />
+            <p className="mt-2 text-sm text-slate-500">
+              Your sign-in email can’t be changed here.
+            </p>
           </div>
-          <p className="text-xs text-slate-400 ml-1">
-            Email cannot be changed.
-          </p>
-        </div>
-        {saved ? (
-          <div className="flex items-center gap-2 p-4 bg-emerald-50 text-emerald-700 rounded-2xl font-bold">
-            <CheckCircle size={18} /> Profile saved successfully!
-          </div>
-        ) : (
+          {status === "error" && (
+            <p role="alert" className="text-rose-700 text-sm">
+              We couldn’t save your name. Please try again.
+            </p>
+          )}
+          {status === "saved" && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-emerald-700"
+            >
+              <CheckCircle2 size={18} />
+              Profile updated.
+            </p>
+          )}
           <button
-            type="submit"
-            className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-bold shadow-lg shadow-blue-200 transition-all"
+            disabled={saving || invalid || user.name === name.trim()}
+            className="dash-action bg-blue-600 text-white w-full disabled:opacity-50 hover:bg-blue-700"
           >
-            Save Changes
+            {saving && <Loader2 size={18} className="animate-spin" />}
+            {saving ? "Saving…" : "Save changes"}
           </button>
-        )}
-      </form>
-    </div>
+        </form>
+      </dialog>
+    </>
   );
 }

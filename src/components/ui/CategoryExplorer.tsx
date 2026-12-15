@@ -1,85 +1,42 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Mountain, Crown, Wallet, Landmark } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 const categories = [
-  {
-    name: "Adventure",
-    desc: "Thrilling outdoor experiences",
-    icon: Mountain,
-    gradient: "from-orange-500 to-red-500",
-    bg: "bg-orange-50",
-    border: "border-orange-100 hover:border-orange-300",
-    text: "text-orange-600",
-    href: "/destinations?category=adventure",
-  },
-  {
-    name: "Luxury",
-    desc: "Premium 5-star escapes",
-    icon: Crown,
-    gradient: "from-purple-500 to-indigo-500",
-    bg: "bg-purple-50",
-    border: "border-purple-100 hover:border-purple-300",
-    text: "text-purple-600",
-    href: "/destinations?category=luxury",
-  },
-  {
-    name: "Budget",
-    desc: "Affordable world travel",
-    icon: Wallet,
-    gradient: "from-emerald-500 to-teal-500",
-    bg: "bg-emerald-50",
-    border: "border-emerald-100 hover:border-emerald-300",
-    text: "text-emerald-600",
-    href: "/destinations?category=budget",
-  },
-  {
-    name: "Cultural",
-    desc: "History & heritage tours",
-    icon: Landmark,
-    gradient: "from-blue-500 to-cyan-500",
-    bg: "bg-blue-50",
-    border: "border-blue-100 hover:border-blue-300",
-    text: "text-blue-600",
-    href: "/destinations?category=cultural",
-  },
+  ["Adventure", "alps"],
+  ["Luxury", "maldives"],
+  ["Cultural", "kyoto"],
+  ["Budget", "bali"],
 ];
 
 export default function CategoryExplorer() {
   return (
-    <section className="py-28 bg-slate-50">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <p className="text-blue-600 font-bold uppercase tracking-widest text-xs mb-2">
-            Explore by Type
-          </p>
-          <h2 className="text-3xl md:text-4xl font-black text-slate-900">
-            What kind of trip are you planning?
-          </h2>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-          {categories.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <Link
-                key={cat.name}
-                href={cat.href}
-                className={`group flex flex-col items-center gap-4 p-7 rounded-2xl border-2 bg-white ${cat.border} transition-all hover:shadow-lg hover:-translate-y-1`}
-              >
-                <div
-                  className={`w-14 h-14 bg-gradient-to-br ${cat.gradient} rounded-2xl flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform`}
-                >
-                  <Icon size={26} />
-                </div>
-                <div className="text-center">
-                  <p className="font-black text-slate-900">{cat.name}</p>
-                  <p className="text-xs text-slate-500 font-medium mt-1">
-                    {cat.desc}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+    <section className="frame py-14 sm:py-20">
+      <p className="kicker">Trip inspiration</p>
+      <h2>Explore by travel style</h2>
+      <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        {categories.map(([style, photo]) => (
+          <Link
+            key={style}
+            href={`/destinations?category=${style.toLowerCase()}`}
+            className="relative group overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-[6/5] bg-slate-800"
+          >
+            <Image
+              src={`/${photo}.jpg`}
+              fill
+              sizes="(min-width:1024px) 25vw, 50vw"
+              alt=""
+              className="object-cover motion-safe:transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 flex items-end bg-linear-to-t from-slate-950/85 via-transparent to-transparent p-3 sm:p-6 text-white">
+              <span className="text-base sm:text-2xl font-bold">{style}</span>
+              <ArrowUpRight
+                className="absolute right-3 top-3 rounded-full border border-white/60 bg-black/20 p-2 backdrop-blur-sm group-hover:bg-blue-600"
+                size={36}
+              />
+            </div>
+          </Link>
+        ))}
       </div>
     </section>
   );

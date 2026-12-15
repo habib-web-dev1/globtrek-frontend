@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+html:has(#site-menu[open]) {
+  overflow: hidden;
+}
+
 :root {
   --primary: #0f172a;
   --secondary: #2563eb;

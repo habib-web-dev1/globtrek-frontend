@@ -1,24 +1,40 @@
-import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
-export default function StatsCard({ title, value, icon, trend, color }: any) {
+export default function StatsCard({
+  title,
+  value,
+  icon: Icon,
+  tone,
+  caption,
+  href,
+}: {
+  title: string;
+  value: string;
+  icon: LucideIcon;
+  tone: string;
+  caption: string;
+  href: string;
+}) {
   return (
-    <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md transition-all">
-      <div className="flex justify-between items-start mb-4">
-        <div
-          className={`w-12 h-12 ${color} rounded-2xl flex items-center justify-center`}
-        >
-          {icon}
-        </div>
-        <span className="flex items-center gap-1 text-emerald-600 text-xs font-black bg-emerald-50 px-2 py-1 rounded-lg">
-          <ArrowUpRight size={14} /> {trend}
+    <Link
+      href={href}
+      className="admin-panel group p-4 sm:p-5 hover:border-blue-300! transition-colors"
+    >
+      <div className="flex items-center justify-between">
+        <span className={`size-10 rounded-xl grid place-items-center ${tone}`}>
+          <Icon size={20} />
         </span>
+        <ArrowUpRight
+          size={18}
+          className="text-slate-400 group-hover:text-blue-700"
+        />
       </div>
-      <div>
-        <p className="text-slate-400 text-sm font-bold uppercase tracking-wider mb-1">
-          {title}
-        </p>
-        <h2 className="text-3xl font-black text-slate-900">{value}</h2>
-      </div>
-    </div>
+      <h2 className="mt-4 text-sm font-semibold text-slate-600">{title}</h2>
+      <p className="mt-1 font-extrabold text-[clamp(1.25rem,2.4vw,2rem)] tracking-tight tabular-nums wrap-anywhere">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-slate-500 leading-relaxed">{caption}</p>
+    </Link>
   );
 }

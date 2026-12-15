@@ -13,6 +13,7 @@ interface AuthState {
   token: string | null;
   isDemoAdmin: boolean;
   setAuth: (user: AuthUser, token: string, demoAdmin?: boolean) => void;
+  updateName: (name: string) => void;
   logout: () => void;
 }
 
@@ -28,6 +29,8 @@ export const useAuthStore = create<AuthState>()(
         }
         set({ user, token, isDemoAdmin: demoAdmin });
       },
+      updateName: (name) =>
+        set((state) => ({ user: state.user ? { ...state.user, name } : null })),
       logout: () => {
         if (typeof window !== "undefined") {
           localStorage.removeItem("trek_token");
